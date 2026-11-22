@@ -6,6 +6,7 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\ProviderController;
+use App\Http\Controllers\SitemapController;
 use App\Livewire\Admin\ManageCategories;
 use App\Livewire\Admin\ManageLessons;
 use App\Livewire\Admin\ManagePlaylists;
@@ -16,6 +17,10 @@ use Illuminate\Support\Facades\Route;
 // ── Language switching ────────────────────────────────────────────────────────
 Route::get('set-locale/{locale}', LanguageController::class)->name('set.locale');
 
+// ── SEO & Sitemap ─────────────────────────────────────────────────────────────
+Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('sitemap', SitemapController::class);
+
 Route::get('/', function () {
     return redirect()->to(app()->getLocale());
 });
@@ -24,10 +29,16 @@ Route::get('/', function () {
 Route::get('auth/{provider}/redirect', [ProviderController::class, 'providerRedirect'])
     ->name('provider.redirect');
 Route::get('auth/{provider}/callback', [ProviderController::class, 'providerCallback']);
+Route::post('logout', function () {
+    auth()->logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+    return redirect()->back();
+})->name('logout');
 
 // ── Admin Panel ───────────────────────────────────────────────────────────────
 Route::prefix('admin')
-    ->middleware(['web'])
+    ->middleware(['web', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/', function () {
@@ -42,21 +53,23 @@ Route::prefix('admin')
     });
 
 // ── App Frontend Routes ───────────────────────────────────────────────────────
-Route::group(['prefix' => '{locale}'], function () {
-    Route::get('/', HomeController::class)->name('home');
+Route::prefix('{locale}')
+    ->where(['locale' => 'en|ar'])
+    ->group(function () {
+        Route::get('/', HomeController::class)->name('home');
 
-    // Lessons
-    Route::get('lessons', [LessonController::class, 'index'])->name('lessons.index');
-    Route::get('lesson/{slug}', [LessonController::class, 'show'])->name('lessons.show');
-    Route::get('lesson-alias/{slug}', [LessonController::class, 'show'])->name('lesson.show');
+        // Lessons
+        Route::get('lessons', [LessonController::class, 'index'])->name('lessons.index');
+        Route::get('lesson/{slug}', [LessonController::class, 'show'])->name('lessons.show');
+        Route::get('lesson-alias/{slug}', [LessonController::class, 'show'])->name('lesson.show');
 
-    // Playlists
-    Route::get('playlists', [PlaylistController::class, 'index'])->name('playlists.index');
-    Route::get('playlist/{slug}', [PlaylistController::class, 'show'])->name('playlists.show');
-    Route::get('playlist-alias/{slug}', [PlaylistController::class, 'show'])->name('playlist.show');
+        // Playlists
+        Route::get('playlists', [PlaylistController::class, 'index'])->name('playlists.index');
+        Route::get('playlist/{slug}', [PlaylistController::class, 'show'])->name('playlists.show');
+        Route::get('playlist-alias/{slug}', [PlaylistController::class, 'show'])->name('playlist.show');
 
-    // Categories
-    Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
-    Route::get('category/{slug}', [CategoryController::class, 'show'])->name('categories.show');
-    Route::get('category-alias/{slug}', [CategoryController::class, 'show'])->name('category.show');
-});
+        // Categories
+        Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::get('category/{slug}', [CategoryController::class, 'show'])->name('categories.show');
+        Route::get('category-alias/{slug}', [CategoryController::class, 'show'])->name('category.show');
+    });

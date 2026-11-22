@@ -30,24 +30,60 @@
                                 {{ __('Categories') }}
                             </a>
                         </li>
+
+                        @guest
+                            <li class="mt-2 pt-2 border-t border-base-200 dark:border-base-content/10">
+                                <a href="{{ route('provider.redirect', 'google') }}" class="btn btn-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm flex items-center justify-center gap-2">
+                                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                                    </svg>
+                                    <span class="text-xs font-bold">{{ __('Sign in with Google') }}</span>
+                                </a>
+                            </li>
+                        @endguest
+
+                        @auth
+                            <li class="mt-2 pt-2 border-t border-base-200 dark:border-base-content/10">
+                                @if(auth()->user()->is_adman)
+                                    <a href="{{ route('admin.lessons') }}" class="font-semibold text-indigo-600 dark:text-indigo-400">
+                                        ⚡ {{ __('Admin Panel') }}
+                                    </a>
+                                @endif
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left font-semibold text-red-500">
+                                        {{ __('Logout') }}
+                                    </button>
+                                </form>
+                            </li>
+                        @endauth
+
                         <li class="mt-2 pt-2 border-t border-base-200 dark:border-base-content/10">
                             <a href="{{ route('set.locale', app()->getLocale() === 'ar' ? 'en' : 'ar') }}" class="font-semibold flex items-center justify-between">
                                 <span>{{ app()->getLocale() === 'ar' ? 'English (EN)' : 'العربية (AR)' }}</span>
                                 <span class="badge badge-sm badge-outline">{{ strtoupper(app()->getLocale() === 'ar' ? 'en' : 'ar') }}</span>
                             </a>
                         </li>
-                        <li class="mt-2">
-                            <a href="{{ config('services.youtube.channel_url', 'https://www.youtube.com/') }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary w-full text-white">
-                                <svg class="h-4 w-4 fill-current mr-1" viewBox="0 0 24 24">
-                                    <path d="M23.5 6.2a3 3 0 0 0-2.1-2.2C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.2c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.2A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.5 15.6V8.4L15.8 12l-6.3 3.6Z"/>
-                                </svg>
-                                {{ __('YouTube Channel') }}
-                            </a>
-                        </li>
                     </ul>
                 </div>
             </div>
 
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-2">
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5 group">
+                    <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#0066E6] to-[#3385ff] text-white shadow-md shadow-[#0066E6]/25 transition-transform duration-300 group-hover:scale-105">
+                        <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm5 2.2v8.6L15 12 9 7.7Z"></path>
+                        </svg>
+                    </span>
+                    <span class="text-lg font-extrabold tracking-tight text-base-content">
+                        LearnEnglish<span class="text-[#0066E6]">Audio</span>
+                    </span>
+                </a>
+            </div>
 
             <!-- Desktop Navigation -->
             <div class="navbar-center hidden lg:flex">
@@ -75,8 +111,8 @@
                 </ul>
             </div>
 
-            <!-- Actions (Theme, Language, YouTube) -->
-            <div class="navbar-end gap-2">
+            <!-- Actions (Auth, Language, Theme, YouTube) -->
+            <div class="navbar-end gap-2 items-center">
                 <!-- Language Switcher -->
                 <a
                     href="{{ route('set.locale', app()->getLocale() === 'ar' ? 'en' : 'ar') }}"
@@ -113,18 +149,53 @@
                     </svg>
                 </button>
 
-                <!-- YouTube Button -->
-                <a
-                    href="{{ config('services.youtube.channel_url', 'https://www.youtube.com/') }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="hidden sm:inline-flex btn btn-sm rounded-xl bg-linear-to-r from-[#0066E6] to-[#3385ff] px-4 font-bold text-white shadow-md shadow-[#0066E6]/25 transition-all hover:shadow-lg hover:shadow-[#0066E6]/35"
-                >
-                    <svg class="h-4 w-4 fill-current mr-1" viewBox="0 0 24 24">
-                        <path d="M23.5 6.2a3 3 0 0 0-2.1-2.2C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.2c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.2A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.5 15.6V8.4L15.8 12l-6.3 3.6Z"/>
-                    </svg>
-                    {{ __('YouTube') }}
-                </a>
+                <!-- Auth / Google Sign-in -->
+                @guest
+                    <a
+                        href="{{ route('provider.redirect', 'google') }}"
+                        class="btn btn-sm rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 shadow-sm transition-all hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 flex items-center gap-2 px-3"
+                        title="{{ __('Sign in with Google') }}"
+                    >
+                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                        </svg>
+                        <span class="text-xs font-bold hidden sm:inline">{{ __('Sign in') }}</span>
+                    </a>
+                @endguest
+
+                @auth
+                    <div class="dropdown dropdown-end">
+                        <label tabindex="0" class="btn btn-ghost btn-circle avatar btn-sm">
+                            <div class="h-8 w-8 rounded-full bg-linear-to-br from-[#0066E6] to-[#3385ff] text-white flex items-center justify-center font-bold text-xs">
+                                {{ strtoupper(substr(auth()->user()->name ?? auth()->user()->email, 0, 1)) }}
+                            </div>
+                        </label>
+                        <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] w-52 rounded-2xl border border-base-200 bg-base-100 p-2 shadow-xl dark:border-base-content/10">
+                            <li class="menu-title px-3 py-1 text-xs font-bold text-base-content/70">
+                                {{ auth()->user()->name ?? auth()->user()->email }}
+                            </li>
+                            @if(auth()->user()->is_adman)
+                                <li>
+                                    <a href="{{ route('admin.lessons') }}" class="font-semibold text-indigo-600 dark:text-indigo-400">
+                                        ⚡ {{ __('Admin Panel') }}
+                                    </a>
+                                </li>
+                            @endif
+                            <div class="my-1 border-t border-base-200 dark:border-base-content/10"></div>
+                            <li>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10">
+                                        {{ __('Logout') }}
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                @endauth
             </div>
         </div>
     </div>

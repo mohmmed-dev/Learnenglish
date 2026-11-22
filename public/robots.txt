@@ -1,2 +1,11 @@
 User-agent: *
-Disallow:
+Allow: /
+
+# Disallow admin panel and internal auth/action paths
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /set-locale/
+Disallow: /logout
+
+# Sitemap location
+Sitemap: http://localhost/sitemap.xml
