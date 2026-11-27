@@ -72,7 +72,7 @@
             </div>
 
             <!-- Brand Logo -->
-            <div class="flex items-center gap-2">
+            {{-- <div class="flex items-center gap-2">
                 <a href="{{ route('home') }}" class="flex items-center gap-2.5 group">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#0066E6] to-[#3385ff] text-white shadow-md shadow-[#0066E6]/25 transition-transform duration-300 group-hover:scale-105">
                         <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
@@ -83,7 +83,7 @@
                         LearnEnglish<span class="text-[#0066E6]">Audio</span>
                     </span>
                 </a>
-            </div>
+            </div> --}}
 
             <!-- Desktop Navigation -->
             <div class="navbar-center hidden lg:flex">

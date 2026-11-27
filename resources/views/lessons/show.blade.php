@@ -130,9 +130,9 @@
                     </div>
 
                     <!-- Audio Element (Native with custom interface or backup) -->
-                    @if($lesson->audio_url)
+                    @if($lesson->audio_file_url)
                         <audio id="lesson-audio" class="w-full h-10 rounded-xl" controls preload="metadata">
-                            <source src="{{ asset('storage/' . $lesson->audio_url) }}" type="audio/mpeg">
+                            <source src="{{ $lesson->audio_file_url }}" type="audio/mpeg">
                             {{ __('Your browser does not support the audio element.') }}
                         </audio>
                     @else

@@ -8,6 +8,7 @@ use App\Models\Playlist;
 use App\Models\Tag;
 use App\Services\YouTubeService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -109,7 +110,6 @@ class ManageLessons extends Component
             $this->description = $data['description'];
             $this->image_url = $data['thumbnail'];
             $this->youtube_url = $data['youtube_url'];
-
         } catch (\Exception $e) {
             $this->youtubeError = 'Error fetching from YouTube: ' . $e->getMessage();
         }
@@ -126,23 +126,72 @@ class ManageLessons extends Component
             return;
         }
 
-        $content = file_get_contents($this->textFile->getRealPath());
-        $extension = $this->textFile->getClientOriginalExtension();
+        try {
+            $content = '';
 
-        if (in_array($extension, ['srt', 'vtt'])) {
-            $this->bodyLines = $this->parseSrtVtt($content);
-        } else {
-            // Plain text: each line becomes an entry
-            $lines = array_filter(explode("\n", $content), fn ($l) => trim($l) !== '');
-            $this->bodyLines = [];
-            foreach (array_values($lines) as $i => $line) {
-                $this->bodyLines[] = [
-                    'index' => $i + 1,
-                    'start' => '',
-                    'end' => '',
-                    'text' => trim($line),
-                ];
+            // 1. Livewire TemporaryUploadedFile provides a get() method that queries the storage disk
+            if (method_exists($this->textFile, 'get')) {
+                $content = $this->textFile->get();
             }
+
+            // 2. Fallback to reading the file stream
+            if (empty($content) && method_exists($this->textFile, 'readStream')) {
+                $stream = $this->textFile->readStream();
+                if (is_resource($stream)) {
+                    $content = stream_get_contents($stream);
+                    fclose($stream);
+                }
+            }
+
+            // 3. Fallback to getRealPath() if file exists on disk
+            if (empty($content)) {
+                $realPath = method_exists($this->textFile, 'getRealPath') ? $this->textFile->getRealPath() : null;
+                if ($realPath && @file_exists($realPath)) {
+                    $content = @file_get_contents($realPath);
+                }
+            }
+
+            // 4. Fallback to storage disk path lookup
+            if (empty($content)) {
+                $disk = config('livewire.temporary_file_upload.disk') ?: 'local';
+                $rawPath = method_exists($this->textFile, 'path') ? $this->textFile->path() : null;
+                if ($rawPath && Storage::disk($disk)->exists($rawPath)) {
+                    $content = Storage::disk($disk)->get($rawPath);
+                }
+            }
+
+            if (empty($content)) {
+                $this->addError('textFile', 'Could not read the uploaded file contents.');
+                return;
+            }
+
+            $extension = strtolower($this->textFile->getClientOriginalExtension());
+
+            if (in_array($extension, ['srt', 'vtt']) || str_contains($content, '-->')) {
+                $this->bodyLines = $this->parseSrtVtt($content);
+            } else {
+                // Plain text: each line becomes an entry
+                $normalized = str_replace(["\r\n", "\r"], "\n", $content);
+                // Remove UTF-8 BOM if present
+                $normalized = preg_replace('/^\xEF\xBB\xBF/', '', $normalized);
+                $lines = array_filter(explode("\n", $normalized), fn($l) => trim($l) !== '');
+                $this->bodyLines = [];
+                foreach (array_values($lines) as $i => $line) {
+                    $this->bodyLines[] = [
+                        'index' => $i + 1,
+                        'start' => '',
+                        'end' => '',
+                        'text' => trim($line),
+                    ];
+                }
+            }
+
+            // Auto-switch to the Transcript / Subtitles tab so the user sees the parsed lines immediately
+            if (! empty($this->bodyLines)) {
+                $this->activeTab = 'body';
+            }
+        } catch (\Throwable $e) {
+            $this->addError('textFile', 'Error parsing file: ' . $e->getMessage());
         }
     }
 
@@ -152,40 +201,64 @@ class ManageLessons extends Component
     protected function parseSrtVtt(string $content): array
     {
         $lines = [];
+
+        // Remove UTF-8 BOM if present
+        $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
+
         // Normalize line endings
         $content = str_replace(["\r\n", "\r"], "\n", $content);
-        // Remove VTT header
-        $content = preg_replace('/^WEBVTT.*?\n\n/s', '', $content);
 
-        // Split into blocks
-        $blocks = preg_split('/\n\n+/', trim($content));
+        // Remove VTT headers and style blocks
+        $content = preg_replace('/^WEBVTT[^\n]*\n+/si', '', $content);
+        $content = preg_replace('/STYLE\s*\n.*?\n\n/si', '', $content);
+        $content = preg_replace('/NOTE\s*\n.*?\n\n/si', '', $content);
+
+        // Split into subtitle blocks by two or more newlines
+        $blocks = preg_split('/\n\s*\n+/', trim($content));
 
         $index = 1;
         foreach ($blocks as $block) {
-            $parts = explode("\n", trim($block));
+            $parts = array_values(array_filter(explode("\n", trim($block)), fn($p) => trim($p) !== ''));
 
-            // Skip numeric index line if present (SRT format)
-            if (isset($parts[0]) && is_numeric(trim($parts[0]))) {
-                array_shift($parts);
-            }
-
-            if (count($parts) < 2) {
+            if (empty($parts)) {
                 continue;
             }
 
-            // Parse timing line
-            $timingLine = $parts[0];
-            if (preg_match('/(\d{1,2}:?\d{2}:\d{2}[.,]\d{3})\s*-->\s*(\d{1,2}:?\d{2}:\d{2}[.,]\d{3})/', $timingLine, $m)) {
+            // Find the line containing the time arrow '-->'
+            $timingIndex = -1;
+            foreach ($parts as $idx => $part) {
+                if (str_contains($part, '-->')) {
+                    $timingIndex = $idx;
+                    break;
+                }
+            }
+
+            if ($timingIndex === -1) {
+                continue;
+            }
+
+            $timingLine = $parts[$timingIndex];
+            if (preg_match('/(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})\s*-->\s*(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})/', $timingLine, $m)) {
                 $start = str_replace(',', '.', $m[1]);
                 $end = str_replace(',', '.', $m[2]);
-                $text = implode(' ', array_slice($parts, 1));
 
-                $lines[] = [
-                    'index' => $index++,
-                    'start' => $start,
-                    'end' => $end,
-                    'text' => strip_tags(trim($text)),
-                ];
+                // Text is everything after the timing line
+                $textParts = array_slice($parts, $timingIndex + 1);
+                $text = implode(' ', $textParts);
+
+                // Strip HTML / VTT tags like <c>, <b>, <i>, <v Speaker>, etc.
+                $text = strip_tags($text);
+                $text = preg_replace('/<\/?[^>]+>/', '', $text);
+                $text = trim(preg_replace('/\s+/', ' ', $text));
+
+                if ($text !== '') {
+                    $lines[] = [
+                        'index' => $index++,
+                        'start' => $start,
+                        'end' => $end,
+                        'text' => $text,
+                    ];
+                }
             }
         }
 
@@ -243,6 +316,8 @@ class ManageLessons extends Component
     {
         $this->validate();
 
+        $disk = config('filesystems.default');
+
         $data = [
             'title' => $this->title,
             'slug' => $this->slug,
@@ -255,14 +330,23 @@ class ManageLessons extends Component
             'body' => ! empty($this->bodyLines) ? $this->bodyLines : null,
         ];
 
-        // Handle audio upload
+        // Fetch existing lesson if editing to track old files
+        $existingLesson = $this->editingId ? Lesson::find($this->editingId) : null;
+
+        // Handle audio upload (replace old audio if new one is uploaded)
         if ($this->audioFile) {
-            $data['audio_url'] = $this->audioFile->store('lessons/audio', 'public');
+            if ($existingLesson && $existingLesson->audio_url) {
+                $this->deleteStoredFile($existingLesson->audio_url);
+            }
+            $data['audio_url'] = $this->audioFile->store('lessons/audio', $disk);
         }
 
-        // Handle text file upload
+        // Handle text file upload (replace old file if new one is uploaded)
         if ($this->textFile) {
-            $data['file_url'] = $this->textFile->store('lessons/files', 'public');
+            if ($existingLesson && $existingLesson->file_url) {
+                $this->deleteStoredFile($existingLesson->file_url);
+            }
+            $data['file_url'] = $this->textFile->store('lessons/files', $disk);
         }
 
         $lesson = Lesson::updateOrCreate(
@@ -287,12 +371,12 @@ class ManageLessons extends Component
     {
         $lesson = Lesson::findOrFail($id);
 
-        // Delete associated files
+        // Delete associated files from storage / S3
         if ($lesson->audio_url) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($lesson->audio_url);
+            $this->deleteStoredFile($lesson->audio_url);
         }
         if ($lesson->file_url) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($lesson->file_url);
+            $this->deleteStoredFile($lesson->file_url);
         }
 
         $lesson->tags()->detach();
@@ -300,6 +384,38 @@ class ManageLessons extends Component
 
         $this->confirmingDelete = null;
         session()->flash('success', 'Lesson deleted.');
+    }
+
+    /**
+     * Delete file from storage disk safely across both local and S3.
+     */
+    protected function deleteStoredFile(?string $filePath): void
+    {
+        if (empty($filePath)) {
+            return;
+        }
+
+        $defaultDisk = config('filesystems.default');
+
+        // Delete from the default configured disk (e.g. s3 or public)
+        try {
+            if (Storage::disk($defaultDisk)->exists($filePath)) {
+                Storage::disk($defaultDisk)->delete($filePath);
+            }
+        } catch (\Throwable $e) {
+            // Log or ignore if already gone
+        }
+
+        // Also check 'public' disk fallback in case files were stored locally previously
+        if ($defaultDisk !== 'public') {
+            try {
+                if (Storage::disk('public')->exists($filePath)) {
+                    Storage::disk('public')->delete($filePath);
+                }
+            } catch (\Throwable $e) {
+                // Ignore fallback error
+            }
+        }
     }
 
     public function cancelDelete(): void
@@ -333,7 +449,7 @@ class ManageLessons extends Component
     public function render(): View
     {
         $lessons = Lesson::query()
-            ->when($this->search, fn ($q) => $q->where('title', 'like', "%{$this->search}%"))
+            ->when($this->search, fn($q) => $q->where('title', 'like', "%{$this->search}%"))
             ->with(['category', 'playlist', 'tags'])
             ->latest()
             ->paginate(15);
