@@ -32,6 +32,23 @@ class Lesson extends Model
         ];
     }
 
+    /**
+     * Ensure body is always accessed as an array even if stored as a raw JSON string on different database engines.
+     */
+    public function getBodyAttribute($value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if (is_string($value) && !empty($value)) {
+            $decoded = json_decode($value, true);
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);

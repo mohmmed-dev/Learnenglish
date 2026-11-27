@@ -99,7 +99,7 @@ class LessonController extends Controller
     /**
      * Display the specified lesson.
      */
-    public function show(Request $request, string $locale = null, string $slug = null)
+    public function show(Request $request, ?string $locale = null, ?string $slug = null)
     {
         $slug = $request->route('slug') ?? $slug ?? $locale;
 
@@ -146,9 +146,15 @@ class LessonController extends Controller
                 ->get();
         }
 
-        // Body transcript lines (already cast to array in model)
-        $transcriptLines = is_array($lesson->body) ? $lesson->body : [];
-        dump($transcriptLines);
+        // Body transcript lines (decode JSON safely if string, or cast from array)
+        $body = $lesson->body;
+        if (is_string($body)) {
+            $transcriptLines = json_decode($body, true) ?? [];
+        } elseif (is_array($body)) {
+            $transcriptLines = $body;
+        } else {
+            $transcriptLines = [];
+        }
 
         // SEO metadata
         $seoTitle = $lesson->title . ' | LearnEnglish Audio';
