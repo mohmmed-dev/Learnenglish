@@ -28,7 +28,7 @@ class LessonController extends Controller
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
@@ -148,11 +148,12 @@ class LessonController extends Controller
 
         // Body transcript lines (already cast to array in model)
         $transcriptLines = is_array($lesson->body) ? $lesson->body : [];
+        dump($transcriptLines);
 
         // SEO metadata
         $seoTitle = $lesson->title . ' | LearnEnglish Audio';
         $seoDesc = Str::limit(strip_tags($lesson->description), 160) ?: __('Watch and listen to this English lesson with real synchronized audio transcripts.');
-        
+
         $breadcrumbs = [
             ['name' => __('Home'), 'url' => route('home')],
             ['name' => __('Lessons'), 'url' => route('lessons.index')],

@@ -130,9 +130,9 @@
                     </div>
 
                     <!-- Audio Element (Native with custom interface or backup) -->
-                    @if($lesson->audio_file_url)
+                    @if($lesson->audio_url)
                         <audio id="lesson-audio" class="w-full h-10 rounded-xl" controls preload="metadata">
-                            <source src="{{ $lesson->audio_file_url }}" type="audio/mpeg">
+                            <source src="{{ $lesson->getAudioFileUrlAttribute() }}" type="audio/mpeg">
                             {{ __('Your browser does not support the audio element.') }}
                         </audio>
                     @else
@@ -421,7 +421,7 @@
     document.querySelectorAll('.transcript-item').forEach((el, index) => {
         const startSec = parseTimestampToSeconds(el.getAttribute('data-start'));
         let endSec = parseTimestampToSeconds(el.getAttribute('data-end'));
-        
+
         // If endSec is missing or equal to startSec, assume 4 seconds span
         if (endSec <= startSec) {
             endSec = startSec + 4.5;
@@ -510,7 +510,7 @@
     // Jump to Line on User Click - Only Audio plays! (Prevents video & audio collision)
     function jumpToLine(index, timestamp) {
         const seconds = parseTimestampToSeconds(timestamp);
-        
+
         // If audio track exists, ONLY play the audio and pause the video!
         if (audioElement) {
             if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
