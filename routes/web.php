@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InfoController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\PlaylistController;
@@ -72,4 +73,9 @@ Route::prefix('{locale}')
         Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
         Route::get('category/{slug}', [CategoryController::class, 'show'])->name('categories.show');
         Route::get('category-alias/{slug}', [CategoryController::class, 'show'])->name('category.show');
+        // Info Routes
+        Route::get("/privacy-policy", [InfoController::class, "privacyPolicy"])->name("privacy.policy");
+        Route::get("/terms-of-use", [InfoController::class, "termsOfUse"])->name("terms.of.use");
+        Route::get("/contact-us", [InfoController::class, "contactUs"])->name("contact.us");
+        Route::post("/contact-us", [InfoController::class, "handleContact"])->name("contact.submit");
     });
