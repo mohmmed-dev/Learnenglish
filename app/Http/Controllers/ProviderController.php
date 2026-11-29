@@ -15,24 +15,24 @@ class ProviderController extends Controller
     public function ProviderRedirect(String $provider)
     {
         if (!in_array($provider, $this->providers)) {
-            return redirect()->back();
+            return redirect()->route("home");
         }
         try {
             return Socialite::driver($provider)->redirect();
         } catch (\Exception $e) {
-            return redirect()->back();
+            return redirect()->route("home");
         }
     }
 
     public function ProviderCallback(String $provider)
     {
         if (!in_array($provider, $this->providers)) {
-            return redirect()->back();
+            return redirect()->route("home");
         }
         try {
             $socialUser = Socialite::driver($provider)->user();
         } catch (\Exception $e) {
-            return redirect()->back();
+            return redirect()->route("home");
         }
         $user = User::updateOrCreate([
             'provider_id' => $socialUser->id,
@@ -45,6 +45,6 @@ class ProviderController extends Controller
         ]);
 
         Auth::login($user, true);
-        return redirect()->back();
+        return redirect()->route("home");
     }
 }
