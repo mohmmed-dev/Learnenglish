@@ -1,6 +1,91 @@
 @extends('layout.app')
 
 @section('content')
+
+{{-- ═══════════════════════════════════════════════════════════
+     TRANSLATION + SAVE-TO-FLASHCARD POPUP
+     Appears when user selects any text on the page
+════════════════════════════════════════════════════════════ --}}
+<div
+    id="translation-popup"
+    class="fixed z-[9999] hidden max-w-[320px] w-[320px] rounded-2xl border border-base-200 bg-base-100 shadow-2xl dark:border-base-content/15 dark:bg-base-200 overflow-hidden"
+    style="pointer-events: auto;"
+>
+    {{-- Header --}}
+    <div class="bg-[#0066E6]/5 dark:bg-[#0066E6]/15 px-4 pt-3 pb-2 border-b border-base-200/60 dark:border-base-content/10">
+        <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-widest text-[#0066E6]">{{ __('Selected Phrase') }}</span>
+            <button onclick="hideTranslationPopup()" class="rounded-lg p-0.5 hover:bg-base-200 text-base-content/40 hover:text-base-content transition-colors" title="{{ __('Close') }}">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <p id="popup-original" class="mt-1 text-sm font-semibold text-base-content leading-snug line-clamp-2"></p>
+    </div>
+
+    {{-- Translation Body --}}
+    <div class="px-4 py-3">
+        <div class="flex items-start gap-2">
+            <span class="mt-0.5 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase shrink-0">
+                {{ app()->getLocale() === 'ar' ? 'EN' : 'AR' }}
+            </span>
+            <p id="popup-translation" class="text-sm font-bold text-emerald-700 dark:text-emerald-300 leading-snug flex-1 min-h-[1.5rem]">
+                <span class="inline-flex gap-0.5 items-center text-base-content/40">
+                    <span class="h-1.5 w-1.5 rounded-full bg-current animate-bounce [animation-delay:0s]"></span>
+                    <span class="h-1.5 w-1.5 rounded-full bg-current animate-bounce [animation-delay:0.15s]"></span>
+                    <span class="h-1.5 w-1.5 rounded-full bg-current animate-bounce [animation-delay:0.3s]"></span>
+                </span>
+            </p>
+        </div>
+    </div>
+
+    {{-- Action Buttons --}}
+    <div class="flex items-center gap-2 px-4 pb-3">
+        {{-- Speak English --}}
+        <button
+            onclick="speakSelectedText()"
+            class="btn btn-xs btn-ghost rounded-lg gap-1 text-[#0066E6] hover:bg-[#0066E6]/10 font-semibold"
+            title="{{ __('Listen to pronunciation') }}"
+        >
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/>
+            </svg>
+            <span>{{ __('Listen') }}</span>
+        </button>
+
+        @auth
+        {{-- Save to Flashcards --}}
+        <button
+            id="save-flashcard-btn"
+            onclick="saveToFlashcard()"
+            class="btn btn-xs btn-primary rounded-lg gap-1 font-bold shadow-sm flex-1"
+        >
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 3H7a2 2 0 00-2 2v16l7-3 7 3V5a2 2 0 00-2-2z"/>
+            </svg>
+            <span id="save-btn-label">{{ __('Save to Flashcards') }}</span>
+        </button>
+        @endauth
+
+        @guest
+        <a href="{{ route('provider.redirect', 'google') }}" class="btn btn-xs btn-outline btn-primary rounded-lg gap-1 flex-1 font-semibold">
+            {{ __('Sign in to save') }}
+        </a>
+        @endguest
+    </div>
+</div>
+
+{{-- Toast notification --}}
+<div
+    id="flashcard-toast"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] hidden"
+>
+    <div class="flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 shadow-xl text-white text-sm font-bold">
+        <span>🃏</span>
+        <span id="toast-message">{{ __('Saved to Flashcards!') }}</span>
+    </div>
+</div>
 <div class="py-6 sm:py-10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <!-- Breadcrumbs & Quick Nav -->
@@ -266,7 +351,15 @@
                                     $start = $item['start'] ?? '';
                                     $end = $item['end'] ?? '';
                                     $text = $item['text'] ?? '';
-                                @endphp
+                                      $formatTime = function($time) {
+                                            if (!$time) return null;
+                                            $clean = preg_replace('/^00:/', '', $time);
+                                            return explode('.', $clean)[0];
+                                        };
+
+                                        $cleanStart = $formatTime($start);
+                                        $cleanEnd = $formatTime($end);
+                                    @endphp
                                 <div
                                     id="line-{{ $index }}"
                                     class="transcript-item group relative flex items-start gap-4 rounded-2xl border-2 border-transparent bg-base-200/40 p-4 sm:p-5 transition-all duration-300 hover:bg-base-200/80 cursor-pointer"
@@ -284,19 +377,20 @@
                                     </div>
 
                                     <!-- Content -->
-                                    <div class="flex-1 min-w-0 space-y-1.5">
+                                    <div class="flex-1 space-y-1.5">
                                         <!-- Timing Badge -->
                                         @if($start)
                                             <div class="flex items-center gap-2">
-                                                <span class="timing-pill inline-flex items-center gap-1 rounded-md bg-base-300/60 px-2 py-0.5 font-mono text-[11px] font-bold text-base-content/70 transition-colors">
-                                                    <svg class="h-3 w-3 fill-current opacity-70" viewBox="0 0 24 24">
-                                                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
-                                                    </svg>
-                                                    <span>{{ $start }}</span>
-                                                    @if($end)
-                                                        <span class="opacity-40">&rarr; {{ $end }}</span>
-                                                    @endif
-                                                </span>
+                                            <span dir="ltr" class="timing-pill inline-flex items-center gap-1.5 rounded-lg bg-base-200/80 border border-base-300 px-2.5 py-1 font-mono text-xs font-medium text-base-content/80 hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all cursor-pointer" title="{{ $start }} - {{ $end }}">
+                                                <svg class="h-3 w-3 fill-current text-primary" viewBox="0 0 24 24">
+                                                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                                                </svg>
+                                                <span>{{ $cleanStart }}</span>
+                                                @if($cleanEnd)
+                                                    <span class="opacity-40 text-[10px]">—</span>
+                                                    <span class="opacity-75">{{ $cleanEnd }}</span>
+                                                @endif
+                                            </span>
 
                                                 <!-- Animated Sound wave badge (visible only when active) -->
                                                 <span class="active-equalizer hidden items-center gap-0.5 text-[#0066E6]">
@@ -314,7 +408,7 @@
                                     </div>
 
                                     <!-- Individual Audio/TTS & Copy Actions -->
-                                    <div class="flex items-center gap-1 shrink-0 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" onclick="event.stopPropagation()">
+                                    <div class="flex flex-col items-center gap-1 shrink-0 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" onclick="event.stopPropagation()">
                                         <button
                                             type="button"
                                             onclick="speakSentence('{{ addslashes($text) }}')"
@@ -331,8 +425,8 @@
                                             class="btn btn-ghost btn-circle btn-sm hover:bg-[#0066E6]/10 hover:text-[#0066E6]"
                                             title="{{ __('Copy sentence') }}"
                                         >
-                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9m0 0H7.875a1.125 1.125 0 00-1.125 1.125v3.375m0 0h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25z" />
+                                            <svg  class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
                                             </svg>
                                         </button>
                                     </div>
@@ -703,6 +797,209 @@
                 el.style.display = 'none';
             }
         });
+    }
+
+    // ══════════════════════════════════════════════════════════
+    // TRANSLATION POPUP & FLASHCARD SAVE SYSTEM
+    // ══════════════════════════════════════════════════════════
+
+    const LESSON_ID     = {{ $lesson->id }};
+    const PAGE_LOCALE   = '{{ app()->getLocale() }}';
+    const CSRF_TOKEN    = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const IS_AUTH       = {{ auth()->check() ? 'true' : 'false' }};
+
+    let selectedText      = '';
+    let selectedTranslation = '';
+    let translationAbortCtrl = null;
+
+    const popup = document.getElementById('translation-popup');
+
+    // ── Detect text selection ───────────────────────────────────────────────────
+    document.addEventListener('mouseup', handleSelectionChange);
+    document.addEventListener('touchend', handleSelectionChange);
+
+    function handleSelectionChange() {
+        const selection = window.getSelection();
+        const text = selection?.toString().trim();
+
+        if (!text || text.length < 2 || text.length > 500) {
+            // Don't hide if user clicked inside popup
+            return;
+        }
+
+        selectedText = text;
+        selectedTranslation = '';
+
+        positionPopup();
+        document.getElementById('popup-original').textContent = text;
+        setTranslationLoading(true);
+        showPopup();
+
+        // Cancel any in-flight request
+        if (translationAbortCtrl) translationAbortCtrl.abort();
+        translationAbortCtrl = new AbortController();
+
+        // Determine target language
+        const targetLang = PAGE_LOCALE === 'ar' ? 'en' : 'ar';
+
+        fetch(`/${PAGE_LOCALE}/translate`, {
+            method:  'POST',
+            signal:  translationAbortCtrl.signal,
+            headers: {
+                'Content-Type':  'application/json',
+                'X-CSRF-TOKEN':  CSRF_TOKEN,
+                'Accept':        'application/json',
+            },
+            body: JSON.stringify({ text, to: targetLang }),
+        })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(data => {
+            selectedTranslation = data.translation || '';
+            document.getElementById('popup-translation').textContent = selectedTranslation || '—';
+            setTranslationLoading(false);
+        })
+        .catch(err => {
+            if (err?.name !== 'AbortError') {
+                document.getElementById('popup-translation').textContent = '—';
+                setTranslationLoading(false);
+            }
+        });
+    }
+
+    function positionPopup() {
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0) return;
+
+        const range = selection.getRangeAt(0);
+        const rect  = range.getBoundingClientRect();
+
+        const popupW = 320;
+        const margin = 10;
+        const scrollY = window.scrollY || window.pageYOffset;
+        const scrollX = window.scrollX || window.pageXOffset;
+
+        let left = rect.left + scrollX + (rect.width / 2) - (popupW / 2);
+        let top  = rect.bottom + scrollY + 8;
+
+        // Clamp horizontal
+        left = Math.max(margin, Math.min(left, window.innerWidth + scrollX - popupW - margin));
+
+        // If would go below viewport, show above selection
+        if (rect.bottom + 180 > window.innerHeight) {
+            top = rect.top + scrollY - 180;
+        }
+
+        popup.style.left = left + 'px';
+        popup.style.top  = top + 'px';
+    }
+
+    function showPopup() {
+        popup.classList.remove('hidden');
+    }
+
+    function hideTranslationPopup() {
+        popup.classList.add('hidden');
+        selectedText = '';
+        selectedTranslation = '';
+    }
+
+    function setTranslationLoading(loading) {
+        const el = document.getElementById('popup-translation');
+        if (loading) {
+            el.innerHTML = `
+                <span class="inline-flex gap-0.5 items-center text-base-content/40">
+                    <span class="h-1.5 w-1.5 rounded-full bg-current animate-bounce" style="animation-delay:0s"></span>
+                    <span class="h-1.5 w-1.5 rounded-full bg-current animate-bounce" style="animation-delay:0.15s"></span>
+                    <span class="h-1.5 w-1.5 rounded-full bg-current animate-bounce" style="animation-delay:0.3s"></span>
+                </span>`;
+        }
+    }
+
+    // Hide popup when clicking outside
+    document.addEventListener('mousedown', (e) => {
+        if (!popup.contains(e.target)) {
+            // small delay so selection is processed first
+            setTimeout(() => {
+                const sel = window.getSelection();
+                if (!sel || !sel.toString().trim()) {
+                    hideTranslationPopup();
+                }
+            }, 50);
+        }
+    });
+
+    // ── Speak selected text ─────────────────────────────────────────────────────
+    function speakSelectedText() {
+        if (!selectedText || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(selectedText);
+        utter.lang  = PAGE_LOCALE === 'ar' ? 'ar-SA' : 'en-US';
+        utter.rate  = 0.85;
+        window.speechSynthesis.speak(utter);
+    }
+
+    // ── Save to Flashcard ───────────────────────────────────────────────────────
+    async function saveToFlashcard() {
+        if (!selectedText || !IS_AUTH) return;
+
+        const btn   = document.getElementById('save-flashcard-btn');
+        const label = document.getElementById('save-btn-label');
+        if (!btn || btn.disabled) return;
+
+        btn.disabled = true;
+        label.textContent = '...';
+
+        try {
+            const resp = await fetch(`/${PAGE_LOCALE}/carts`, {
+                method:  'POST',
+                headers: {
+                    'Content-Type':  'application/json',
+                    'X-CSRF-TOKEN':  CSRF_TOKEN,
+                    'Accept':        'application/json',
+                },
+                body: JSON.stringify({
+                    phrase:      selectedText,
+                    translation: selectedTranslation || null,
+                    lesson_id:   LESSON_ID,
+                    context:     null,
+                }),
+            });
+
+            const data = await resp.json();
+
+            if (data.status === 'duplicate') {
+                showFlashcardToast('{{ __("Already saved!") }} ✓', 'amber');
+            } else {
+                showFlashcardToast('{{ __("Saved to Flashcards!") }} 🃏', 'emerald');
+            }
+
+            hideTranslationPopup();
+        } catch (e) {
+            showFlashcardToast('{{ __("Error saving. Try again.") }}', 'red');
+        } finally {
+            btn.disabled = false;
+            label.textContent = '{{ __("Save to Flashcards") }}';
+        }
+    }
+
+    function showFlashcardToast(message, color = 'emerald') {
+        const toast   = document.getElementById('flashcard-toast');
+        const toastEl = toast?.querySelector('div');
+        const msgEl   = document.getElementById('toast-message');
+
+        if (!toast || !toastEl || !msgEl) return;
+
+        const colorMap = {
+            emerald: 'bg-emerald-600',
+            amber:   'bg-amber-500',
+            red:     'bg-red-500',
+        };
+
+        toastEl.className = `flex items-center gap-2 rounded-2xl ${colorMap[color] || colorMap.emerald} px-5 py-3 shadow-xl text-white text-sm font-bold`;
+        msgEl.textContent = message;
+        toast.classList.remove('hidden');
+
+        setTimeout(() => toast.classList.add('hidden'), 2800);
     }
 </script>
 @endpush

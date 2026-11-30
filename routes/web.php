@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InfoController;
@@ -8,11 +9,13 @@ use App\Http\Controllers\LessonController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\ProviderController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\TranslationController;
 use App\Livewire\Admin\ManageCategories;
 use App\Livewire\Admin\ManageLessons;
 use App\Livewire\Admin\ManagePlaylists;
 use App\Livewire\Admin\ManageTags;
 use App\Livewire\Admin\ManageUsers;
+use App\Livewire\MyFlashcards;
 use Illuminate\Support\Facades\Route;
 
 // ── Language switching ────────────────────────────────────────────────────────
@@ -78,4 +81,16 @@ Route::prefix('{locale}')
         Route::get("/terms-of-use", [InfoController::class, "termsOfUse"])->name("terms.of.use");
         Route::get("/contact-us", [InfoController::class, "contactUs"])->name("contact.us");
         Route::post("/contact-us", [InfoController::class, "handleContact"])->name("contact.submit");
+
+        // ── Translation API ───────────────────────────────────────────────────
+        Route::post('translate', [TranslationController::class, 'translate'])
+            ->name('translate')
+            ->middleware('throttle:30,1');
+
+        // ── Flashcards (Carts) ────────────────────────────────────────────────
+        Route::middleware('auth')->group(function () {
+            Route::post('carts', [CartController::class, 'store'])->name('carts.store');
+            Route::delete('carts/{cart}', [CartController::class, 'destroy'])->name('carts.destroy');
+            Route::get('my-flashcards', MyFlashcards::class)->name('carts.index');
+        });
     });

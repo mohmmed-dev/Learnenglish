@@ -52,6 +52,9 @@
                                         ⚡ {{ __('Admin Panel') }}
                                     </a>
                                 @endif
+                                <a href="{{ route('carts.index') }}" class="font-semibold flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                                    🃏 {{ __('My Flashcards') }}
+                                </a>
                                 <form method="POST" action="{{ route('logout') }}">
                                     @csrf
                                     <button type="submit" class="w-full text-left font-semibold text-red-500">
@@ -184,6 +187,11 @@
                                     </a>
                                 </li>
                             @endif
+                            <li>
+                                <a href="{{ route('carts.index') }}" class="font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10">
+                                    🃏 {{ __('My Flashcards') }}
+                                </a>
+                            </li>
                             <div class="my-1 border-t border-base-200 dark:border-base-content/10"></div>
                             <li>
                                 <form method="POST" action="{{ route('logout') }}">
