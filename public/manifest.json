@@ -1,0 +1,16 @@
+{
+    "name": "Learn English Audio",
+    "short_name": "Learn English Audio",
+    "background_color": "#6777ef",
+    "display": "fullscreen",
+    "description": "Learn English Audio",
+    "theme_color": "#6777ef",
+    "start_url": "/",
+    "icons": [
+        {
+            "src": "logo.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}

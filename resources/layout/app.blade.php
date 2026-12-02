@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-theme="light">
 <head>
+    @PwaHead <!-- Add this directive to include the PWA meta tags -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -63,6 +64,7 @@
     @include('layout.navber')
 
     <main id="main" class="flex-grow">
+        {{ $slot ?? '' }}
         @yield('content')
     </main>
 
@@ -91,5 +93,6 @@
     </script>
 
     @stack('scripts')
+     @RegisterServiceWorkerScript
 </body>
 </html>

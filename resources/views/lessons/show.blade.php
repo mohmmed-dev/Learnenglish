@@ -9,7 +9,7 @@
 <div
     id="translation-popup"
     class="fixed z-[9999] hidden max-w-[320px] w-[320px] rounded-2xl border border-base-200 bg-base-100 shadow-2xl dark:border-base-content/15 dark:bg-base-200 overflow-hidden"
-    style="pointer-events: auto;"
+    style="pointer-events: auto; z-index: 100000010;"
 >
     {{-- Header --}}
     <div class="bg-[#0066E6]/5 dark:bg-[#0066E6]/15 px-4 pt-3 pb-2 border-b border-base-200/60 dark:border-base-content/10">
@@ -79,7 +79,8 @@
 {{-- Toast notification --}}
 <div
     id="flashcard-toast"
-    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] hidden"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 hidden"
+    style="z-index: 100000010;"
 >
     <div class="flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 shadow-xl text-white text-sm font-bold">
         <span>🃏</span>
@@ -407,7 +408,7 @@
                                         </p>
                                     </div>
 
-                                    <!-- Individual Audio/TTS & Copy Actions -->
+                                    <!-- Individual Audio/TTS, Save & Copy Actions -->
                                     <div class="flex flex-col items-center gap-1 shrink-0 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" onclick="event.stopPropagation()">
                                         <button
                                             type="button"
@@ -421,12 +422,22 @@
                                         </button>
                                         <button
                                             type="button"
+                                            onclick="saveSentenceToFlashcards(this, '{{ addslashes($text) }}')"
+                                            class="btn btn-ghost btn-circle btn-sm hover:bg-[#0066E6]/10 hover:text-[#0066E6]"
+                                            title="{{ __('Save to Flashcards') }}"
+                                        >
+                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 3H7a2 2 0 00-2 2v16l7-3 7 3V5a2 2 0 00-2-2z"/>
+                                            </svg>
+                                        </button>
+                                        <button
+                                            type="button"
                                             onclick="copyPhrase(this, '{{ addslashes($text) }}')"
                                             class="btn btn-ghost btn-circle btn-sm hover:bg-[#0066E6]/10 hover:text-[#0066E6]"
                                             title="{{ __('Copy sentence') }}"
                                         >
-                                            <svg  class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2M4 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>
                                             </svg>
                                         </button>
                                     </div>
@@ -603,6 +614,12 @@
 
     // Jump to Line on User Click - Only Audio plays! (Prevents video & audio collision)
     function jumpToLine(index, timestamp) {
+        // Selecting text to translate should not start playback
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
+            return;
+        }
+
         const seconds = parseTimestampToSeconds(timestamp);
 
         // If audio track exists, ONLY play the audio and pause the video!
@@ -807,6 +824,7 @@
     const PAGE_LOCALE   = '{{ app()->getLocale() }}';
     const CSRF_TOKEN    = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const IS_AUTH       = {{ auth()->check() ? 'true' : 'false' }};
+    const SIGN_IN_URL   = '{{ route('provider.redirect', 'google') }}';
 
     let selectedText      = '';
     let selectedTranslation = '';
@@ -818,7 +836,12 @@
     document.addEventListener('mouseup', handleSelectionChange);
     document.addEventListener('touchend', handleSelectionChange);
 
-    function handleSelectionChange() {
+    function handleSelectionChange(event) {
+        // Clicks inside the popup must not reset the current phrase/translation
+        if (event && popup.contains(event.target)) {
+            return;
+        }
+
         const selection = window.getSelection();
         const text = selection?.toString().trim();
 
@@ -830,10 +853,10 @@
         selectedText = text;
         selectedTranslation = '';
 
-        positionPopup();
         document.getElementById('popup-original').textContent = text;
         setTranslationLoading(true);
         showPopup();
+        positionPopup();
 
         // Cancel any in-flight request
         if (translationAbortCtrl) translationAbortCtrl.abort();
@@ -857,6 +880,7 @@
             selectedTranslation = data.translation || '';
             document.getElementById('popup-translation').textContent = selectedTranslation || '—';
             setTranslationLoading(false);
+            positionPopup();
         })
         .catch(err => {
             if (err?.name !== 'AbortError') {
@@ -873,21 +897,24 @@
         const range = selection.getRangeAt(0);
         const rect  = range.getBoundingClientRect();
 
-        const popupW = 320;
         const margin = 10;
-        const scrollY = window.scrollY || window.pageYOffset;
-        const scrollX = window.scrollX || window.pageXOffset;
+        const popupW = popup.offsetWidth || 320;
+        const popupH = popup.offsetHeight || 180;
 
-        let left = rect.left + scrollX + (rect.width / 2) - (popupW / 2);
-        let top  = rect.bottom + scrollY + 8;
+        // The popup is position: fixed, so work in viewport coordinates only.
+        let left = rect.left + (rect.width / 2) - (popupW / 2);
+        let top  = rect.bottom + 8;
 
-        // Clamp horizontal
-        left = Math.max(margin, Math.min(left, window.innerWidth + scrollX - popupW - margin));
+        // Clamp horizontally to the viewport
+        left = Math.max(margin, Math.min(left, window.innerWidth - popupW - margin));
 
-        // If would go below viewport, show above selection
-        if (rect.bottom + 180 > window.innerHeight) {
-            top = rect.top + scrollY - 180;
+        // If it would go below the viewport, show it above the selection
+        if (top + popupH + margin > window.innerHeight) {
+            top = rect.top - popupH - 8;
         }
+
+        // Never let the popup leave the viewport vertically
+        top = Math.max(margin, Math.min(top, window.innerHeight - popupH - margin));
 
         popup.style.left = left + 'px';
         popup.style.top  = top + 'px';
@@ -901,6 +928,7 @@
         popup.classList.add('hidden');
         selectedText = '';
         selectedTranslation = '';
+        window.getSelection()?.removeAllRanges();
     }
 
     function setTranslationLoading(loading) {
@@ -965,7 +993,16 @@
                 }),
             });
 
-            const data = await resp.json();
+            const data = await resp.json().catch(() => ({}));
+
+            if (!resp.ok) {
+                const firstError = data.errors
+                    ? Object.values(data.errors).flat()[0]
+                    : data.message;
+
+                showFlashcardToast(firstError || '{{ __("Error saving. Try again.") }}', 'red');
+                return;
+            }
 
             if (data.status === 'duplicate') {
                 showFlashcardToast('{{ __("Already saved!") }} ✓', 'amber');
@@ -979,6 +1016,87 @@
         } finally {
             btn.disabled = false;
             label.textContent = '{{ __("Save to Flashcards") }}';
+        }
+    }
+
+    // ── Save a transcript line directly ─────────────────────────────────────────
+    async function saveSentenceToFlashcards(btn, phrase) {
+        if (!phrase || !btn || btn.disabled) return;
+
+        if (!IS_AUTH) {
+            window.location.href = SIGN_IN_URL;
+            return;
+        }
+
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span>';
+
+        try {
+            // Translation is optional; a failure must never block saving the phrase.
+            let translation = null;
+            const targetLang = PAGE_LOCALE === 'ar' ? 'en' : 'ar';
+            const abortCtrl = new AbortController();
+            const abortTimer = setTimeout(() => abortCtrl.abort(), 4000);
+
+            try {
+                const translateResp = await fetch(`/${PAGE_LOCALE}/translate`, {
+                    method:  'POST',
+                    signal:  abortCtrl.signal,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                        'Accept':       'application/json',
+                    },
+                    body: JSON.stringify({ text: phrase, to: targetLang }),
+                });
+
+                if (translateResp.ok) {
+                    const translateData = await translateResp.json();
+                    translation = translateData.translation || null;
+                }
+            } catch (e) {
+                translation = null;
+            } finally {
+                clearTimeout(abortTimer);
+            }
+
+            const resp = await fetch(`/${PAGE_LOCALE}/carts`, {
+                method:  'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'Accept':       'application/json',
+                },
+                body: JSON.stringify({
+                    phrase:      phrase,
+                    translation: translation,
+                    lesson_id:   LESSON_ID,
+                    context:     null,
+                }),
+            });
+
+            const data = await resp.json().catch(() => ({}));
+
+            if (!resp.ok) {
+                const firstError = data.errors
+                    ? Object.values(data.errors).flat()[0]
+                    : data.message;
+
+                showFlashcardToast(firstError || '{{ __("Error saving. Try again.") }}', 'red');
+                return;
+            }
+
+            if (data.status === 'duplicate') {
+                showFlashcardToast('{{ __("Already saved!") }} ✓', 'amber');
+            } else {
+                showFlashcardToast('{{ __("Saved to Flashcards!") }} 🃏', 'emerald');
+            }
+        } catch (e) {
+            showFlashcardToast('{{ __("Error saving. Try again.") }}', 'red');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
         }
     }
 
