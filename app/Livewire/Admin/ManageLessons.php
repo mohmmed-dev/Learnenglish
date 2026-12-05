@@ -10,9 +10,11 @@ use App\Services\YouTubeService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\WithFileUploads;
 
 #[Layout('layout.admin')]
@@ -67,8 +69,8 @@ class ManageLessons extends Component
             'category_id' => 'nullable|exists:categories,id',
             'playlist_id' => 'nullable|exists:playlists,id',
             'is_public' => 'boolean',
-            'audioFile' => 'nullable|file|mimes:mp3,wav,ogg,m4a|max:51200',
-            'textFile' => 'nullable|file|mimes:txt,srt,vtt|max:5120',
+            'audioFile' => 'nullable|file|extensions:mp3,wav,ogg,m4a|max:51200',
+            'textFile' => 'nullable|file|extensions:txt,srt,vtt|max:5120',
             'selectedTags' => 'array',
             'selectedTags.*' => 'exists:tags,id',
         ];
@@ -118,6 +120,19 @@ class ManageLessons extends Component
     }
 
     /**
+     * Validate uploaded audio file immediately so errors surface on selection.
+     */
+    public function updatedAudioFile(): void
+    {
+        if (! $this->audioFile) {
+            return;
+        }
+
+        $this->resetValidation('audioFile');
+        $this->validateOnly('audioFile');
+    }
+
+    /**
      * Parse uploaded text file and generate body JSON lines.
      */
     public function updatedTextFile(): void
@@ -126,43 +141,21 @@ class ManageLessons extends Component
             return;
         }
 
+        $this->resetValidation('textFile');
+        $this->validateOnly('textFile');
+
         try {
-            $content = '';
+            $content = $this->readUploadedTextContent($this->textFile);
 
-            // 1. Livewire TemporaryUploadedFile provides a get() method that queries the storage disk
-            if (method_exists($this->textFile, 'get')) {
-                $content = $this->textFile->get();
-            }
-
-            // 2. Fallback to reading the file stream
-            if (empty($content) && method_exists($this->textFile, 'readStream')) {
-                $stream = $this->textFile->readStream();
-                if (is_resource($stream)) {
-                    $content = stream_get_contents($stream);
-                    fclose($stream);
-                }
-            }
-
-            // 3. Fallback to getRealPath() if file exists on disk
-            if (empty($content)) {
-                $realPath = method_exists($this->textFile, 'getRealPath') ? $this->textFile->getRealPath() : null;
-                if ($realPath && @file_exists($realPath)) {
-                    $content = @file_get_contents($realPath);
-                }
-            }
-
-            // 4. Fallback to storage disk path lookup
-            if (empty($content)) {
-                $disk = config('livewire.temporary_file_upload.disk') ?: 'local';
-                $rawPath = method_exists($this->textFile, 'path') ? $this->textFile->path() : null;
-                if ($rawPath && Storage::disk($disk)->exists($rawPath)) {
-                    $content = Storage::disk($disk)->get($rawPath);
-                }
-            }
-
-            if (empty($content)) {
-                $this->addError('textFile', 'Could not read the uploaded file contents.');
+            if (trim($content) === '') {
+                $this->addError('textFile', 'Could not read the uploaded file contents (file is empty or unreadable).');
                 return;
+            }
+
+            // Ensure valid UTF-8 so Livewire JSON serialization never fails on Windows-1256 / UTF-16 files
+            if (! mb_check_encoding($content, 'UTF-8')) {
+                $detected = mb_detect_encoding($content, ['UTF-8', 'UTF-16LE', 'UTF-16BE', 'Windows-1256', 'ISO-8859-1'], true);
+                $content = mb_convert_encoding($content, 'UTF-8', $detected ?: 'UTF-8');
             }
 
             $extension = strtolower($this->textFile->getClientOriginalExtension());
@@ -186,17 +179,76 @@ class ManageLessons extends Component
                 }
             }
 
-            // Auto-switch to the Transcript / Subtitles tab so the user sees the parsed lines immediately
-            if (! empty($this->bodyLines)) {
-                $this->activeTab = 'body';
+            if (empty($this->bodyLines)) {
+                $this->addError('textFile', 'No lines or subtitle timestamps could be parsed from this file.');
+                return;
             }
+
+            // Auto-switch to the Body tab so the user sees the parsed lines immediately
+            $this->activeTab = 'body';
         } catch (\Throwable $e) {
             $this->addError('textFile', 'Error parsing file: ' . $e->getMessage());
         }
     }
 
     /**
-     * Parse SRT/VTT subtitle format.
+     * Read temporary uploaded file contents safely across Livewire storage configurations.
+     */
+    protected function readUploadedTextContent($file): string
+    {
+        if (method_exists($file, 'get')) {
+            try {
+                $content = $file->get();
+                if (! empty($content)) {
+                    return $content;
+                }
+            } catch (\Throwable $e) {
+                // Continue to fallbacks
+            }
+        }
+
+        if (method_exists($file, 'readStream')) {
+            try {
+                $stream = $file->readStream();
+                if (is_resource($stream)) {
+                    $content = stream_get_contents($stream);
+                    fclose($stream);
+                    if (! empty($content)) {
+                        return $content;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Continue to fallbacks
+            }
+        }
+
+        if (method_exists($file, 'getRealPath')) {
+            $realPath = $file->getRealPath();
+            if ($realPath && @file_exists($realPath)) {
+                $content = @file_get_contents($realPath);
+                if (! empty($content)) {
+                    return $content;
+                }
+            }
+        }
+
+        $disk = FileUploadConfiguration::disk();
+        $rawPath = method_exists($file, 'path') ? $file->path() : null;
+        if ($rawPath) {
+            if (Storage::disk($disk)->exists($rawPath)) {
+                return (string) Storage::disk($disk)->get($rawPath);
+            }
+            $tmpPath = FileUploadConfiguration::path(basename($rawPath));
+            if (Storage::disk($disk)->exists($tmpPath)) {
+                return (string) Storage::disk($disk)->get($tmpPath);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Parse SRT/VTT subtitle format (supports HH:MM:SS.mmm and MM:SS.mmm).
      */
     protected function parseSrtVtt(string $content): array
     {
@@ -208,10 +260,9 @@ class ManageLessons extends Component
         // Normalize line endings
         $content = str_replace(["\r\n", "\r"], "\n", $content);
 
-        // Remove VTT headers and style blocks
+        // Remove VTT headers, region, note, and style blocks
         $content = preg_replace('/^WEBVTT[^\n]*\n+/si', '', $content);
-        $content = preg_replace('/STYLE\s*\n.*?\n\n/si', '', $content);
-        $content = preg_replace('/NOTE\s*\n.*?\n\n/si', '', $content);
+        $content = preg_replace('/(?:STYLE|NOTE|REGION)\s*\n.*?\n\n/si', '', $content);
 
         // Split into subtitle blocks by two or more newlines
         $blocks = preg_split('/\n\s*\n+/', trim($content));
@@ -238,7 +289,7 @@ class ManageLessons extends Component
             }
 
             $timingLine = $parts[$timingIndex];
-            if (preg_match('/(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})\s*-->\s*(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})/', $timingLine, $m)) {
+            if (preg_match('/((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3})/', $timingLine, $m)) {
                 $start = str_replace(',', '.', $m[1]);
                 $end = str_replace(',', '.', $m[2]);
 
@@ -246,7 +297,7 @@ class ManageLessons extends Component
                 $textParts = array_slice($parts, $timingIndex + 1);
                 $text = implode(' ', $textParts);
 
-                // Strip HTML / VTT tags like <c>, <b>, <i>, <v Speaker>, etc.
+                // Strip HTML / VTT tags like <c>, <b>, <i>, <v Speaker>, <00:01:02.300>, etc.
                 $text = strip_tags($text);
                 $text = preg_replace('/<\/?[^>]+>/', '', $text);
                 $text = trim(preg_replace('/\s+/', ' ', $text));
@@ -294,6 +345,7 @@ class ManageLessons extends Component
 
     public function openEdit(int $id): void
     {
+        $this->resetForm();
         $lesson = Lesson::with('tags')->findOrFail($id);
         $this->editingId = $lesson->id;
         $this->title = $lesson->title;
@@ -314,8 +366,19 @@ class ManageLessons extends Component
 
     public function save(): void
     {
-        $this->validate();
+        try {
+            $this->validate();
+        } catch (ValidationException $e) {
+            $keys = array_keys($e->errors());
+            if (array_intersect($keys, ['audioFile', 'textFile'])) {
+                $this->activeTab = 'media';
+            } else {
+                $this->activeTab = 'info';
+            }
+            throw $e;
+        }
 
+        $wasEditing = (bool) $this->editingId;
         $disk = config('filesystems.default');
 
         $data = [
@@ -359,7 +422,7 @@ class ManageLessons extends Component
 
         $this->resetForm();
         $this->showModal = false;
-        session()->flash('success', $this->editingId ? 'Lesson updated.' : 'Lesson created.');
+        session()->flash('success', $wasEditing ? 'Lesson updated.' : 'Lesson created.');
     }
 
     public function confirmDelete(int $id): void
