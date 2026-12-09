@@ -18,17 +18,19 @@
     @endif
 
     @php
-        $currentLocale = app()->getLocale();
-        $otherLocale = $currentLocale === 'ar' ? 'en' : 'ar';
+        $supportedLocales = array_keys(config('app.available_locales', ['en' => [], 'ar' => [], 'es' => [], 'pt' => []]));
+        $localeRegex = '#/(?:' . implode('|', $supportedLocales) . ')(/|$)#';
         $currentUrl = url()->current();
 
-        // Build alternative locale URL by replacing /{locale}/ prefix
-        $enUrl = preg_replace('#/(en|ar)(/|$)#', '/en$2', $currentUrl);
-        $arUrl = preg_replace('#/(en|ar)(/|$)#', '/ar$2', $currentUrl);
+        $localeUrls = [];
+        foreach ($supportedLocales as $loc) {
+            $localeUrls[$loc] = preg_replace($localeRegex, '/' . $loc . '$1', $currentUrl);
+        }
     @endphp
-    <link rel="alternate" hreflang="en" href="{{ $enUrl }}">
-    <link rel="alternate" hreflang="ar" href="{{ $arUrl }}">
-    <link rel="alternate" hreflang="x-default" href="{{ $enUrl }}">
+    @foreach($localeUrls as $loc => $altUrl)
+        <link rel="alternate" hreflang="{{ $loc }}" href="{{ $altUrl }}">
+    @endforeach
+    <link rel="alternate" hreflang="x-default" href="{{ $localeUrls['en'] ?? $currentUrl }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

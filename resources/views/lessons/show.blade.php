@@ -28,7 +28,7 @@
     <div class="px-4 py-3">
         <div class="flex items-start gap-2">
             <span class="mt-0.5 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase shrink-0">
-                {{ app()->getLocale() === 'ar' ? 'EN' : 'AR' }}
+                {{ strtoupper(app()->getLocale() === 'en' ? 'ar' : app()->getLocale()) }}
             </span>
             <p id="popup-translation" class="text-sm font-bold text-emerald-700 dark:text-emerald-300 leading-snug flex-1 min-h-[1.5rem]">
                 <span class="inline-flex gap-0.5 items-center text-base-content/40">
@@ -862,8 +862,8 @@
         if (translationAbortCtrl) translationAbortCtrl.abort();
         translationAbortCtrl = new AbortController();
 
-        // Determine target language
-        const targetLang = PAGE_LOCALE === 'ar' ? 'en' : 'ar';
+        // Determine target language (English lessons translate into learner's language)
+        const targetLang = PAGE_LOCALE === 'en' ? 'ar' : PAGE_LOCALE;
 
         fetch(`/${PAGE_LOCALE}/translate`, {
             method:  'POST',
@@ -873,7 +873,7 @@
                 'X-CSRF-TOKEN':  CSRF_TOKEN,
                 'Accept':        'application/json',
             },
-            body: JSON.stringify({ text, to: targetLang }),
+            body: JSON.stringify({ text, from: 'en', to: targetLang }),
         })
         .then(r => r.ok ? r.json() : Promise.reject())
         .then(data => {
@@ -961,7 +961,7 @@
         if (!selectedText || !('speechSynthesis' in window)) return;
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(selectedText);
-        utter.lang  = PAGE_LOCALE === 'ar' ? 'ar-SA' : 'en-US';
+        utter.lang  = /[\u0600-\u06FF]/.test(selectedText) ? 'ar-SA' : 'en-US';
         utter.rate  = 0.85;
         window.speechSynthesis.speak(utter);
     }
@@ -1035,7 +1035,7 @@
         try {
             // Translation is optional; a failure must never block saving the phrase.
             let translation = null;
-            const targetLang = PAGE_LOCALE === 'ar' ? 'en' : 'ar';
+            const targetLang = PAGE_LOCALE === 'en' ? 'ar' : PAGE_LOCALE;
             const abortCtrl = new AbortController();
             const abortTimer = setTimeout(() => abortCtrl.abort(), 4000);
 
@@ -1048,7 +1048,7 @@
                         'X-CSRF-TOKEN': CSRF_TOKEN,
                         'Accept':       'application/json',
                     },
-                    body: JSON.stringify({ text: phrase, to: targetLang }),
+                    body: JSON.stringify({ text: phrase, from: 'en', to: targetLang }),
                 });
 
                 if (translateResp.ok) {

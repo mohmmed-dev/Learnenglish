@@ -70,7 +70,7 @@
                 </p>
                 <ul class="list-disc list-inside space-y-2 pl-2 text-base-content/75">
                     <li>{{ __('Stream podcasts, stories, and YouTube lessons with synchronized word-by-word and line-by-line transcripts.') }}</li>
-                    <li>{{ __('Remember your progress, playback speed, and interface language (Arabic or English).') }}</li>
+                    <li>{{ __('Remember your progress, playback speed, and interface language (English, Arabic, Spanish, or Portuguese).') }}</li>
                     <li>{{ __('Protect the platform against abuse, bot attacks, and unauthorized automated scraping.') }}</li>
                     <li>{{ __('Respond promptly to your feedback, suggestions, or technical questions.') }}</li>
                 </ul>
@@ -103,7 +103,7 @@
                     <h2 class="text-lg sm:text-xl font-bold text-base-content">{{ __('Cookies & Local Storage') }}</h2>
                 </div>
                 <p class="text-base-content/75">
-                    {{ __('We do not use intrusive advertising cookies. We only use functional cookies and browser storage to remember your preferred language (EN/AR), your active theme, and your authenticated session.') }}
+                    {{ __('We do not use intrusive advertising cookies. We only use functional cookies and browser storage to remember your preferred language (EN/AR/ES/PT), your active theme, and your authenticated session.') }}
                 </p>
             </section>
 

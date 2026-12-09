@@ -65,10 +65,20 @@
                         @endauth
 
                         <li class="mt-2 pt-2 border-t border-base-200 dark:border-base-content/10">
-                            <a href="{{ route('set.locale', app()->getLocale() === 'ar' ? 'en' : 'ar') }}" class="font-semibold flex items-center justify-between">
-                                <span>{{ app()->getLocale() === 'ar' ? 'English (EN)' : 'العربية (AR)' }}</span>
-                                <span class="badge badge-sm badge-outline">{{ strtoupper(app()->getLocale() === 'ar' ? 'en' : 'ar') }}</span>
-                            </a>
+                            <span class="menu-title px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-base-content/50">
+                                {{ __('Languages') }}
+                            </span>
+                            <div class="grid grid-cols-2 gap-1.5 px-1 pt-1">
+                                @foreach(config('app.available_locales', []) as $code => $langInfo)
+                                    <a
+                                        href="{{ route('set.locale', $code) }}"
+                                        class="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors {{ app()->getLocale() === $code ? 'bg-[#0066E6]/10 text-[#0066E6] font-bold' : 'hover:bg-base-200 text-base-content/80' }}"
+                                    >
+                                        <span>{{ $langInfo['native'] }}</span>
+                                        <span class="badge badge-xs {{ app()->getLocale() === $code ? 'badge-primary' : 'badge-outline' }}">{{ $langInfo['short'] }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
                         </li>
                     </ul>
                 </div>
@@ -116,17 +126,36 @@
 
             <!-- Actions (Auth, Language, Theme, YouTube) -->
             <div class="navbar-end gap-2 items-center">
-                <!-- Language Switcher -->
-                <a
-                    href="{{ route('set.locale', app()->getLocale() === 'ar' ? 'en' : 'ar') }}"
-                    class="btn btn-ghost btn-sm rounded-xl text-xs font-bold text-base-content/80 hover:bg-base-200 hover:text-[#0066E6]"
-                    title="{{ app()->getLocale() === 'ar' ? 'Switch to English' : 'التحويل إلى العربية' }}"
-                >
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802"/>
-                    </svg>
-                    <span>{{ strtoupper(app()->getLocale() === 'ar' ? 'EN' : 'عربي') }}</span>
-                </a>
+                <!-- Language Switcher Dropdown -->
+                <div class="dropdown dropdown-end">
+                    <label
+                        tabindex="0"
+                        class="btn btn-ghost btn-sm rounded-xl text-xs font-bold text-base-content/80 hover:bg-base-200 hover:text-[#0066E6] gap-1.5"
+                        title="{{ __('Languages') }}"
+                        aria-label="{{ __('Languages') }}"
+                    >
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802"/>
+                        </svg>
+                        <span>{{ strtoupper(app()->getLocale()) }}</span>
+                        <svg class="h-3 w-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                        </svg>
+                    </label>
+                    <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[60] w-44 rounded-2xl border border-base-200 bg-base-100 p-2 shadow-xl dark:border-base-content/10">
+                        @foreach(config('app.available_locales', []) as $code => $langInfo)
+                            <li>
+                                <a
+                                    href="{{ route('set.locale', $code) }}"
+                                    class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-colors {{ app()->getLocale() === $code ? 'bg-[#0066E6]/10 text-[#0066E6] font-bold' : 'hover:bg-base-200' }}"
+                                >
+                                    <span>{{ $langInfo['native'] }}</span>
+                                    <span class="text-[10px] font-bold opacity-60">{{ $langInfo['short'] }}</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
 
                 <!-- Theme Toggle -->
                 <button

@@ -42,7 +42,7 @@ class HomeController extends Controller
         // Curated playlists for the Playlists shelf
         $playlists = Playlist::with('category')
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
-            ->having('lessons_count', '>', 0)
+            ->whereHas('lessons', fn($q) => $q->where('is_public', true))
             ->latest()
             ->take(4)
             ->get();

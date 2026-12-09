@@ -53,22 +53,16 @@
             <div class="space-y-3">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-base-content/80">{{ __('Languages') }}</h3>
                 <ul class="space-y-2 text-sm text-base-content/70">
-                    <li>
-                        <a href="{{ route('set.locale', 'en') }}" class="flex items-center gap-2 transition-colors hover:text-[#0066E6] {{ app()->getLocale() === 'en' ? 'font-bold text-[#0066E6]' : '' }}">
-                            <span>English</span>
-                            @if(app()->getLocale() === 'en')
-                                <span class="h-1.5 w-1.5 rounded-full bg-[#0066E6]"></span>
-                            @endif
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('set.locale', 'ar') }}" class="flex items-center gap-2 transition-colors hover:text-[#0066E6] {{ app()->getLocale() === 'ar' ? 'font-bold text-[#0066E6]' : '' }}">
-                            <span>العربية</span>
-                            @if(app()->getLocale() === 'ar')
-                                <span class="h-1.5 w-1.5 rounded-full bg-[#0066E6]"></span>
-                            @endif
-                        </a>
-                    </li>
+                    @foreach(config('app.available_locales', []) as $code => $langInfo)
+                        <li>
+                            <a href="{{ route('set.locale', $code) }}" class="flex items-center gap-2 transition-colors hover:text-[#0066E6] {{ app()->getLocale() === $code ? 'font-bold text-[#0066E6]' : '' }}">
+                                <span>{{ $langInfo['native'] }}</span>
+                                @if(app()->getLocale() === $code)
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#0066E6]"></span>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
                 </ul>
             </div>
         </div>

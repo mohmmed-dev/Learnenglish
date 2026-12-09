@@ -11,6 +11,17 @@ class LanguageController extends Controller
 {
     public function __invoke(Request $request, string $locale)
     {
+        $supportedLocales = array_keys(config('app.available_locales', [
+            'ar' => [],
+            'en' => [],
+            'es' => [],
+            'pt' => [],
+        ]));
+
+        if (!in_array($locale, $supportedLocales, true)) {
+            abort(404);
+        }
+
         app()->setLocale($locale);
 
         $previousUrl = url()->previous();
@@ -19,11 +30,8 @@ class LanguageController extends Controller
         $path = $parsedUrl['path'] ?? '/';
         $pathSegments = explode('/', ltrim($path, '/'));
 
-        // Get supported locales from AppServiceProvider shared view data (or define it here)
-        $supportedLocales = ['ar', 'en'];
-
         // Check if the first segment is an allowed locale
-        if (in_array($pathSegments[0], $supportedLocales)) {
+        if (in_array($pathSegments[0], $supportedLocales, true)) {
             $pathSegments[0] = $locale;
             $newPath = '/' . implode('/', $pathSegments);
 
@@ -32,9 +40,13 @@ class LanguageController extends Controller
                 $newUrl .= '?' . $parsedUrl['query'];
             }
 
-            return redirect($newUrl)->withCookie(cookie('locale', $locale, 60 * 24 * 30));
+            return redirect($newUrl)->withCookie(cookie()->forever('locale', $locale));
         }
 
-        return redirect()->back()->withCookie(cookie('locale', $locale, 60 * 24 * 30));
+        if (empty($previousUrl) || str_starts_with(ltrim($path, '/'), 'set-locale')) {
+            return redirect()->to("/{$locale}")->withCookie(cookie()->forever('locale', $locale));
+        }
+
+        return redirect()->back()->withCookie(cookie()->forever('locale', $locale));
     }
 }

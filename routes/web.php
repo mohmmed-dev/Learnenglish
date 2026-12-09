@@ -19,7 +19,9 @@ use App\Livewire\MyFlashcards;
 use Illuminate\Support\Facades\Route;
 
 // ── Language switching ────────────────────────────────────────────────────────
-Route::get('set-locale/{locale}', LanguageController::class)->name('set.locale');
+Route::get('set-locale/{locale}', LanguageController::class)
+    ->where(['locale' => 'ar|en|es|pt'])
+    ->name('set.locale');
 
 // ── SEO & Sitemap ─────────────────────────────────────────────────────────────
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
@@ -58,7 +60,7 @@ Route::prefix('admin')
 
 // ── App Frontend Routes ───────────────────────────────────────────────────────
 Route::prefix('{locale}')
-    ->where(['locale' => 'en|ar'])
+    ->where(['locale' => 'ar|en|es|pt'])
     ->group(function () {
         Route::get('/', HomeController::class)->name('home');
 

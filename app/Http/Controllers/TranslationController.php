@@ -12,18 +12,23 @@ class TranslationController extends Controller
 
     /**
      * POST {locale}/translate
-     * Body: { "text": "...", "to": "ar" }
+     * Body: { "text": "...", "to": "ar|en|es|pt", "from": "en|ar|es|pt" }
      */
     public function translate(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:500'],
-            'to'   => ['nullable', 'string', 'size:2'],
+            'to'   => ['nullable', 'string', 'in:en,ar,es,pt'],
+            'from' => ['nullable', 'string', 'in:en,ar,es,pt'],
         ]);
 
         $locale     = app()->getLocale();
-        $targetLang = $validated['to'] ?? ($locale === 'ar' ? 'en' : 'ar');
-        $sourceLang = $locale === 'ar' ? 'ar' : 'en';
+        $sourceLang = $validated['from'] ?? 'en';
+        $targetLang = $validated['to'] ?? ($locale === 'en' ? 'ar' : $locale);
+
+        if ($sourceLang === $targetLang) {
+            $targetLang = $sourceLang === 'en' ? 'ar' : 'en';
+        }
 
         $translation = $this->translator->translate($validated['text'], $targetLang, $sourceLang);
 

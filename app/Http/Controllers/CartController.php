@@ -14,18 +14,22 @@ class CartController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'phrase'      => ['required', 'string', 'max:600'],
-            'translation' => ['nullable', 'string', 'max:800'],
-            'lesson_id'   => ['nullable', 'integer', 'exists:lessons,id'],
-            'context'     => ['nullable', 'string', 'max:600'],
+            'phrase'        => ['required', 'string', 'max:600'],
+            'translation'   => ['nullable', 'string', 'max:800'],
+            'lesson_id'     => ['nullable', 'integer', 'exists:lessons,id'],
+            'context'       => ['nullable', 'string', 'max:600'],
+            'source_locale' => ['nullable', 'string', 'in:en,ar,es,pt'],
+            'target_locale' => ['nullable', 'string', 'in:en,ar,es,pt'],
         ]);
 
-        $locale = app()->getLocale();
+        $locale       = app()->getLocale();
+        $sourceLocale = $validated['source_locale'] ?? 'en';
+        $targetLocale = $validated['target_locale'] ?? ($locale === 'en' ? 'ar' : $locale);
 
         // Prevent duplicate phrase per user (same phrase + same target locale)
         $existing = Cart::where('user_id', auth()->id())
             ->where('phrase', $validated['phrase'])
-            ->where('target_locale', $locale === 'ar' ? 'en' : 'ar')
+            ->where('target_locale', $targetLocale)
             ->first();
 
         if ($existing) {
@@ -41,8 +45,8 @@ class CartController extends Controller
             'lesson_id'     => $validated['lesson_id'] ?? null,
             'phrase'        => $validated['phrase'],
             'translation'   => $validated['translation'] ?? null,
-            'source_locale' => $locale === 'ar' ? 'ar' : 'en',
-            'target_locale' => $locale === 'ar' ? 'en' : 'ar',
+            'source_locale' => $sourceLocale,
+            'target_locale' => $targetLocale,
             'context'       => $validated['context'] ?? null,
         ]);
 

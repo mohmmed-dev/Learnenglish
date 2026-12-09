@@ -16,7 +16,7 @@ class SitemapController extends Controller
     /**
      * Supported locales for localized URLs.
      */
-    protected array $locales = ['en', 'ar'];
+    protected array $locales = ['en', 'ar', 'es', 'pt'];
 
     /**
      * Handle the incoming request to generate sitemap.xml.

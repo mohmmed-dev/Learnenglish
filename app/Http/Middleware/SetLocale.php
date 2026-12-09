@@ -17,7 +17,12 @@ class SetLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $supportedUrlLocales = ['en', 'ar'];
+        $supportedUrlLocales = array_keys(config('app.available_locales', [
+            'en' => [],
+            'ar' => [],
+            'es' => [],
+            'pt' => [],
+        ]));
 
         // 1. Determine the locale (Route -> Cookie -> Browser -> Default)
         $locale = $request->route('locale');
@@ -30,7 +35,7 @@ class SetLocale
         }
 
         // Validate that the locale is supported
-        if (!$locale || !in_array($locale, $supportedUrlLocales)) {
+        if (!$locale || !in_array($locale, $supportedUrlLocales, true)) {
             $locale = config('app.locale', 'en');
         }
 

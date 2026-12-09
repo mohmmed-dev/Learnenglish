@@ -82,6 +82,13 @@ return [
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
+    'available_locales' => [
+        'en' => ['name' => 'English', 'native' => 'English', 'short' => 'EN', 'dir' => 'ltr', 'speech' => 'en-US'],
+        'ar' => ['name' => 'Arabic', 'native' => 'العربية', 'short' => 'AR', 'dir' => 'rtl', 'speech' => 'ar-SA'],
+        'es' => ['name' => 'Spanish', 'native' => 'Español', 'short' => 'ES', 'dir' => 'ltr', 'speech' => 'es-ES'],
+        'pt' => ['name' => 'Portuguese', 'native' => 'Português', 'short' => 'PT', 'dir' => 'ltr', 'speech' => 'pt-BR'],
+    ],
+
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
     /*
