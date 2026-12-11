@@ -64,7 +64,7 @@
                             </li>
                         @endauth
 
-                        <li class="mt-2 pt-2 border-t border-base-200 dark:border-base-content/10">
+                        {{-- <li class="mt-2 pt-2 border-t border-base-200 dark:border-base-content/10">
                             <span class="menu-title px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-base-content/50">
                                 {{ __('Languages') }}
                             </span>
@@ -79,7 +79,7 @@
                                     </a>
                                 @endforeach
                             </div>
-                        </li>
+                        </li> --}}
                     </ul>
                 </div>
             </div>

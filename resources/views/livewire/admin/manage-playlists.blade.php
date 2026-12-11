@@ -109,27 +109,41 @@
 
     {{-- Modal --}}
     @if($showModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4" x-transition>
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" wire:click="$set('showModal', false)"></div>
-            <div class="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white">
-                    {{ $editingId ? 'Edit Playlist' : 'New Playlist' }}
-                </h3>
+            <div class="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+                            {{ $editingId ? 'Edit Playlist' : 'New Playlist' }}
+                        </h3>
+                        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                            Category selected here is applied to the playlist and imported lessons.
+                        </p>
+                    </div>
+                    <button type="button" wire:click="$set('showModal', false)" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
                 <form wire:submit="save" class="mt-5 space-y-4">
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Name</label>
-                        <input wire:model.live="name" type="text"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                        @error('name') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Name</label>
+                            <input wire:model.live="name" type="text"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('name') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Slug</label>
+                            <input wire:model="slug" type="text"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('slug') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
                     </div>
+
                     <div>
-                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Slug</label>
-                        <input wire:model="slug" type="text"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                        @error('slug') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Category</label>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Category (applies to all lessons in this playlist)</label>
                         <select wire:model="category_id"
                             class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
                             <option value="">— No Category —</option>
@@ -139,12 +153,14 @@
                         </select>
                         @error('category_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
+
                     <div>
                         <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Description</label>
                         <textarea wire:model="description" rows="3"
                             class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"></textarea>
                         @error('description') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
+
                     <div class="flex justify-end gap-3 pt-2">
                         <button type="button" wire:click="$set('showModal', false)"
                             class="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
@@ -152,7 +168,7 @@
                         </button>
                         <button type="submit"
                             class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/20 transition-all hover:bg-indigo-700 active:scale-[0.98]">
-                            <span wire:loading.remove wire:target="save">{{ $editingId ? 'Update' : 'Create' }}</span>
+                            <span wire:loading.remove wire:target="save">{{ $editingId ? 'Update Playlist' : 'Create Playlist' }}</span>
                             <span wire:loading wire:target="save" class="inline-flex items-center gap-2">
                                 <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -163,6 +179,85 @@
                         </button>
                     </div>
                 </form>
+
+                <div class="mt-6 rounded-2xl border border-red-200 bg-red-50/50 p-5 dark:border-red-500/20 dark:bg-red-500/5">
+                    <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900 dark:text-white">Import videos from YouTube Playlist</h4>
+                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                Paste a YouTube playlist URL. Videos will be added to this playlist with the selected category and tags.
+                            </p>
+                        </div>
+                        <span class="inline-flex w-fit items-center rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                            Imports title, description, thumbnail, YouTube URL
+                        </span>
+                    </div>
+
+                    <div class="mt-4 space-y-4">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">YouTube Playlist URL</label>
+                            <div class="flex gap-2">
+                                <input wire:model="youtubePlaylistUrl" type="text" placeholder="https://www.youtube.com/playlist?list=..."
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500" />
+                                <button type="button" wire:click="importFromYoutube" wire:loading.attr="disabled" wire:target="importFromYoutube"
+                                    class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-red-700 disabled:opacity-60">
+                                    <svg wire:loading.remove wire:target="importFromYoutube" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0C.488 3.45.029 5.804 0 12c.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0C23.512 20.55 23.971 18.196 24 12c-.029-6.185-.484-8.549-4.385-8.816zM9 16V8l8 3.993L9 16z"/>
+                                    </svg>
+                                    <svg wire:loading wire:target="importFromYoutube" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                    </svg>
+                                    <span wire:loading.remove wire:target="importFromYoutube">Import Videos</span>
+                                    <span wire:loading wire:target="importFromYoutube">Importing...</span>
+                                </button>
+                            </div>
+                            @error('youtubePlaylistUrl') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                            <p class="mt-1.5 text-[11px] text-slate-400">
+                                The playlist will be saved first if needed. Existing lessons with the same YouTube URL are updated (category/playlist/tags) without deleting transcript/body.
+                            </p>
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Tags to apply to imported lessons</label>
+                                <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+                                    <div class="flex flex-wrap gap-2">
+                                        @forelse($tags as $tag)
+                                            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 transition-colors hover:bg-slate-50 has-[:checked]:border-indigo-300 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700 dark:has-[:checked]:border-indigo-500/40 dark:has-[:checked]:bg-indigo-500/10 dark:has-[:checked]:text-indigo-300">
+                                                <input type="checkbox" wire:model="importTagIds" value="{{ $tag->id }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                <span>{{ $tag->name }}</span>
+                                            </label>
+                                        @empty
+                                            <span class="text-xs text-slate-400">No tags yet. Create tags from the Tags page.</span>
+                                        @endforelse
+                                    </div>
+                                </div>
+                                @error('importTagIds') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="space-y-3">
+                                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Import options</label>
+                                <label class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                    <input type="checkbox" wire:model="importIsPublic" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span class="text-slate-700 dark:text-slate-300">Make imported lessons public</span>
+                                </label>
+                                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+                                    Auto-import currently brings YouTube metadata (title, description, thumbnail, URL, duration fetched from API). Transcript/text timing and a dedicated lesson language field are not auto-imported by the current schema.
+                                </div>
+                            </div>
+                        </div>
+
+                        @if($importResult)
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                <div class="font-semibold">Import completed for "{{ $importResult['playlist_title'] }}"</div>
+                                <div class="mt-1 text-xs">
+                                    Found: {{ $importResult['total'] }} • Created: {{ $importResult['created'] }} • Updated: {{ $importResult['updated'] }} • Skipped: {{ $importResult['skipped'] }}
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
     @endif

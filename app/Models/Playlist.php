@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Helpers\Slug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,12 @@ class Playlist extends Model
         'name',
         'slug',
         'description',
+        'time',
+        'language',
+        'type',
+        'order',
+        'level',
+        'youtube_channel_id',
     ];
 
     public function category(): BelongsTo
@@ -23,5 +30,61 @@ class Playlist extends Model
     public function lessons(): HasMany
     {
         return $this->hasMany(Lesson::class);
+    }
+
+    /**
+     * Upsert lessons by YouTube URL without deleting existing lessons.
+     *
+     * @param  array<int, array<string, mixed>>  $lessons
+     * @return array{created:int,updated:int,skipped:int}
+     */
+    public function asyncLessons(array $lessons): array
+    {
+        $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+
+        foreach ($lessons as $lessonData) {
+            $youtubeUrl = $lessonData['youtube_url'] ?? null;
+            $title = trim((string) ($lessonData['title'] ?? ''));
+
+            if (! is_string($youtubeUrl) || $youtubeUrl === '' || $title === '') {
+                $stats['skipped']++;
+
+                continue;
+            }
+
+            $lesson = $this->lessons()->where('youtube_url', $youtubeUrl)->first();
+
+            $payload = [
+                'category_id' => $this->category_id,
+                'playlist_id' => $this->id,
+                'title' => $title,
+                'description' => (string) ($lessonData['description'] ?? ''),
+                'image_url' => $lessonData['image_url'] ?? null,
+                'youtube_url' => $youtubeUrl,
+                'is_public' => (bool) ($lessonData['is_public'] ?? true),
+            ];
+
+            if ($lesson) {
+                $lesson->fill($payload);
+                if (! $lesson->slug) {
+                    $lesson->slug = Slug::uniqueSlug($title, 'lessons');
+                }
+                $lesson->save();
+                $stats['updated']++;
+            } else {
+                $lesson = $this->lessons()->make($payload);
+                $lesson->slug = Slug::uniqueSlug($title, 'lessons');
+                $lesson->body = $lessonData['body'] ?? [];
+                $lesson->save();
+                $stats['created']++;
+            }
+
+            $tagIds = collect($lessonData['tag_ids'] ?? [])->filter()->values()->all();
+            if ($tagIds !== []) {
+                $lesson->tags()->syncWithoutDetaching($tagIds);
+            }
+        }
+
+        return $stats;
     }
 }

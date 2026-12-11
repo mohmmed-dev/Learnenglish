@@ -22,6 +22,12 @@ class Lesson extends Model
         'file_url',
         'body',
         'is_public',
+        'time',
+        'language',
+        'type',
+        'youtube_channel_id',
+        'order',
+        'level'
     ];
 
     protected function casts(): array

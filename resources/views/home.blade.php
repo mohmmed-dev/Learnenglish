@@ -127,7 +127,7 @@
         @endguest
 
         <!-- Featured Video Spotlight (Clean YouTube Spotlight Banner) -->
-        @if(empty($activeCategory) && empty($activeType) && $featured)
+        {{-- @if(empty($activeCategory) && empty($activeType) && $featured)
             @php
                 $isFeaturedModel = $featured instanceof \App\Models\Lesson;
                 $featTitle = $isFeaturedModel ? $featured->title : ($featured['title'] ?? '');
@@ -225,7 +225,7 @@
                     </div>
                 </div>
             </div>
-        @endif
+        @endif --}}
 
         <!-- Main Video Grid Shelf (The YouTube Feed) -->
         <section class="space-y-6">
