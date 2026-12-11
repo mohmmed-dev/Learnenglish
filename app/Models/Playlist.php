@@ -29,7 +29,7 @@ class Playlist extends Model
 
     public function lessons(): HasMany
     {
-        return $this->hasMany(Lesson::class);
+        return $this->hasMany(Lesson::class)->orderBy('order')->orderBy('id');
     }
 
     /**
@@ -42,7 +42,7 @@ class Playlist extends Model
     {
         $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
 
-        foreach ($lessons as $lessonData) {
+        foreach ($lessons as $index => $lessonData) {
             $youtubeUrl = $lessonData['youtube_url'] ?? null;
             $title = trim((string) ($lessonData['title'] ?? ''));
 
@@ -62,6 +62,12 @@ class Playlist extends Model
                 'image_url' => $lessonData['image_url'] ?? null,
                 'youtube_url' => $youtubeUrl,
                 'is_public' => (bool) ($lessonData['is_public'] ?? true),
+                'language' => $this->language ?: 'en',
+                'type' => $this->type ?: 'video',
+                'level' => $this->level,
+                'youtube_channel_id' => (string) ($lessonData['youtube_channel_id'] ?? $this->youtube_channel_id ?? ''),
+                'order' => $index + 1,
+                'time' => (int) ($lessonData['duration_seconds'] ?? 0),
             ];
 
             if ($lesson) {

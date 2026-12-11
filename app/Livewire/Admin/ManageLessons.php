@@ -27,20 +27,44 @@ class ManageLessons extends Component
 
     // Form fields
     public string $youtubeInput = '';
+
     public string $title = '';
+
     public string $slug = '';
+
     public string $description = '';
+
     public string $image_url = '';
+
     public string $youtube_url = '';
+
     public ?int $category_id = null;
+
     public ?int $playlist_id = null;
+
     public array $selectedTags = [];
+
     public bool $is_public = true;
+
+    public string $language = 'en';
+
+    public string $type = 'video';
+
+    public ?string $level = null;
+
+    public string $youtube_channel_id = '';
+
+    public ?int $order = null;
+
+    public ?int $time = null;
 
     // File uploads
     public $audioFile = null;
+
     public $textFile = null;
+
     public string $existingAudioUrl = '';
+
     public string $existingFileUrl = '';
 
     // Body JSON (lines with timing)
@@ -48,10 +72,15 @@ class ManageLessons extends Component
 
     // UI state
     public ?int $editingId = null;
+
     public bool $showModal = false;
+
     public ?int $confirmingDelete = null;
+
     public bool $fetchingYoutube = false;
+
     public string $youtubeError = '';
+
     public string $activeTab = 'info'; // info, media, body
 
     protected function rules(): array
@@ -69,6 +98,12 @@ class ManageLessons extends Component
             'category_id' => 'nullable|exists:categories,id',
             'playlist_id' => 'nullable|exists:playlists,id',
             'is_public' => 'boolean',
+            'language' => 'required|string|max:20',
+            'type' => 'required|string|max:50',
+            'level' => 'nullable|string|max:50',
+            'youtube_channel_id' => 'nullable|string|max:255',
+            'order' => 'nullable|integer|min:0',
+            'time' => 'nullable|integer|min:0',
             'audioFile' => 'nullable|file|extensions:mp3,wav,ogg,m4a|max:51200',
             'textFile' => 'nullable|file|extensions:txt,srt,vtt|max:5120',
             'selectedTags' => 'array',
@@ -92,6 +127,7 @@ class ManageLessons extends Component
 
         if (empty($this->youtubeInput)) {
             $this->youtubeError = 'Please enter a YouTube URL or video ID.';
+
             return;
         }
 
@@ -104,6 +140,7 @@ class ManageLessons extends Component
             if (! $data) {
                 $this->youtubeError = 'Could not fetch video details. Check the URL/ID and your API key.';
                 $this->fetchingYoutube = false;
+
                 return;
             }
 
@@ -112,11 +149,42 @@ class ManageLessons extends Component
             $this->description = $data['description'];
             $this->image_url = $data['thumbnail'];
             $this->youtube_url = $data['youtube_url'];
+            $this->time = (int) ($data['duration_seconds'] ?? 0);
+            $this->youtube_channel_id = (string) ($data['youtube_channel_id'] ?? '');
         } catch (\Exception $e) {
-            $this->youtubeError = 'Error fetching from YouTube: ' . $e->getMessage();
+            $this->youtubeError = 'Error fetching from YouTube: '.$e->getMessage();
         }
 
         $this->fetchingYoutube = false;
+    }
+
+    /**
+     * When a playlist is selected, inherit its language/type/level/channel
+     * and continue the lesson order inside that playlist.
+     */
+    public function updatedPlaylistId(): void
+    {
+        if (! $this->playlist_id) {
+            return;
+        }
+
+        $playlist = Playlist::find($this->playlist_id);
+
+        if (! $playlist) {
+            return;
+        }
+
+        $this->language = $playlist->language ?: 'en';
+        $this->type = $playlist->type ?: 'video';
+        $this->level = $playlist->level;
+
+        if ($this->youtube_channel_id === '') {
+            $this->youtube_channel_id = (string) ($playlist->youtube_channel_id ?? '');
+        }
+
+        if (! $this->order) {
+            $this->order = ((int) $playlist->lessons()->max('order')) + 1;
+        }
     }
 
     /**
@@ -149,6 +217,7 @@ class ManageLessons extends Component
 
             if (trim($content) === '') {
                 $this->addError('textFile', 'Could not read the uploaded file contents (file is empty or unreadable).');
+
                 return;
             }
 
@@ -167,7 +236,7 @@ class ManageLessons extends Component
                 $normalized = str_replace(["\r\n", "\r"], "\n", $content);
                 // Remove UTF-8 BOM if present
                 $normalized = preg_replace('/^\xEF\xBB\xBF/', '', $normalized);
-                $lines = array_filter(explode("\n", $normalized), fn($l) => trim($l) !== '');
+                $lines = array_filter(explode("\n", $normalized), fn ($l) => trim($l) !== '');
                 $this->bodyLines = [];
                 foreach (array_values($lines) as $i => $line) {
                     $this->bodyLines[] = [
@@ -181,13 +250,14 @@ class ManageLessons extends Component
 
             if (empty($this->bodyLines)) {
                 $this->addError('textFile', 'No lines or subtitle timestamps could be parsed from this file.');
+
                 return;
             }
 
             // Auto-switch to the Body tab so the user sees the parsed lines immediately
             $this->activeTab = 'body';
         } catch (\Throwable $e) {
-            $this->addError('textFile', 'Error parsing file: ' . $e->getMessage());
+            $this->addError('textFile', 'Error parsing file: '.$e->getMessage());
         }
     }
 
@@ -269,7 +339,7 @@ class ManageLessons extends Component
 
         $index = 1;
         foreach ($blocks as $block) {
-            $parts = array_values(array_filter(explode("\n", trim($block)), fn($p) => trim($p) !== ''));
+            $parts = array_values(array_filter(explode("\n", trim($block)), fn ($p) => trim($p) !== ''));
 
             if (empty($parts)) {
                 continue;
@@ -357,6 +427,12 @@ class ManageLessons extends Component
         $this->playlist_id = $lesson->playlist_id;
         $this->selectedTags = $lesson->tags->pluck('id')->toArray();
         $this->is_public = $lesson->is_public;
+        $this->language = $lesson->language ?: 'en';
+        $this->type = $lesson->type ?: 'video';
+        $this->level = $lesson->level;
+        $this->youtube_channel_id = (string) ($lesson->youtube_channel_id ?? '');
+        $this->order = (int) ($lesson->order ?? 0);
+        $this->time = (int) ($lesson->time ?? 0);
         $this->existingAudioUrl = $lesson->audio_url ?? '';
         $this->existingFileUrl = $lesson->file_url ?? '';
         $this->bodyLines = $lesson->body ?? [];
@@ -381,6 +457,22 @@ class ManageLessons extends Component
         $wasEditing = (bool) $this->editingId;
         $disk = config('filesystems.default');
 
+        // Playlist settings are the single source of truth for its lessons.
+        $playlist = $this->playlist_id ? Playlist::find($this->playlist_id) : null;
+
+        $language = $playlist?->language ?: ($this->language ?: 'en');
+        $type = $playlist?->type ?: ($this->type ?: 'video');
+        $level = $playlist ? $playlist->level : ($this->level ?: null);
+        $youtubeChannelId = $this->youtube_channel_id
+            ?: (string) ($playlist?->youtube_channel_id ?? '');
+
+        $order = (int) $this->order;
+        if ($order === 0 && $playlist) {
+            $order = ((int) $playlist->lessons()
+                ->when($this->editingId, fn ($q) => $q->whereKeyNot($this->editingId))
+                ->max('order')) + 1;
+        }
+
         $data = [
             'title' => $this->title,
             'slug' => $this->slug,
@@ -390,6 +482,12 @@ class ManageLessons extends Component
             'category_id' => $this->category_id,
             'playlist_id' => $this->playlist_id,
             'is_public' => $this->is_public,
+            'language' => $language,
+            'type' => $type,
+            'level' => $level,
+            'youtube_channel_id' => $youtubeChannelId,
+            'order' => $order,
+            'time' => (int) $this->time,
             'body' => ! empty($this->bodyLines) ? $this->bodyLines : null,
         ];
 
@@ -499,6 +597,12 @@ class ManageLessons extends Component
         $this->playlist_id = null;
         $this->selectedTags = [];
         $this->is_public = true;
+        $this->language = 'en';
+        $this->type = 'video';
+        $this->level = null;
+        $this->youtube_channel_id = '';
+        $this->order = null;
+        $this->time = null;
         $this->audioFile = null;
         $this->textFile = null;
         $this->existingAudioUrl = '';
@@ -512,7 +616,7 @@ class ManageLessons extends Component
     public function render(): View
     {
         $lessons = Lesson::query()
-            ->when($this->search, fn($q) => $q->where('title', 'like', "%{$this->search}%"))
+            ->when($this->search, fn ($q) => $q->where('title', 'like', "%{$this->search}%"))
             ->with(['category', 'playlist', 'tags'])
             ->latest()
             ->paginate(15);

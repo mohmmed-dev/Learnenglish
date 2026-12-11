@@ -75,6 +75,9 @@
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
                                                 </svg>
                                             @endif
+                                            @if($lesson->time)
+                                                <span class="font-medium text-slate-400">{{ $lesson->formatted_time }}</span>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -294,13 +297,59 @@
                                 </div>
                                 <div>
                                     <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Playlist</label>
-                                    <select wire:model="playlist_id"
+                                    <select wire:model.live="playlist_id"
                                         class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
                                         <option value="">— No Playlist —</option>
                                         @foreach($playlists as $pl)
                                             <option value="{{ $pl->id }}">{{ $pl->name }}</option>
                                         @endforeach
                                     </select>
+                                    <p class="mt-1 text-[11px] text-slate-400">Selecting a playlist inherits its language, type and level.</p>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Language</label>
+                                        <input wire:model="language" type="text" placeholder="en"
+                                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                                        @error('language') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Type</label>
+                                        <input wire:model="type" type="text" placeholder="video"
+                                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                                        @error('type') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Level</label>
+                                        <input wire:model="level" type="text" placeholder="A1, B2, ..."
+                                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                                        @error('level') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Order in Playlist</label>
+                                        <input wire:model="order" type="number" min="0"
+                                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                                        @error('order') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Duration (seconds)</label>
+                                        <input wire:model="time" type="number" min="0"
+                                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                                        @if($time > 0)
+                                            <p class="mt-1 text-[11px] text-slate-400">{{ gmdate($time >= 3600 ? 'H:i:s' : 'i:s', $time) }}</p>
+                                        @endif
+                                        @error('time') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">YouTube Channel ID</label>
+                                        <input wire:model="youtube_channel_id" type="text" placeholder="UC..."
+                                            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                                        @error('youtube_channel_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                                    </div>
                                 </div>
                                 <div>
                                     <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Tags</label>

@@ -38,7 +38,7 @@ class ManagePlaylists extends Component
 
     public string $youtube_channel_id = '';
 
-    public int $order = 0;
+    public ?int $order = null;
 
     public ?int $editingId = null;
 
@@ -156,7 +156,7 @@ class ManagePlaylists extends Component
             'language' => $validated['language'] ?: 'en',
             'type' => $validated['type'] ?: 'video',
             'level' => $validated['level'] ?: null,
-            'youtube_channel_id' => $validated['youtube_channel_id'] ?: null,
+            'youtube_channel_id' => (string) ($validated['youtube_channel_id'] ?? ''),
             'order' => (int) ($validated['order'] ?? 0),
         ];
     }
@@ -274,7 +274,7 @@ class ManagePlaylists extends Component
                 $this->youtube_channel_id = $firstChannelId;
             }
 
-            $totalTime = (int) collect($playlistData['items'])->sum(fn ($item) => (int) ($item['duration_seconds'] ?? 0));
+            $totalTime = (int) $playlist->lessons()->sum('time');
             if ($totalTime > 0) {
                 $playlistUpdates['time'] = $totalTime;
             }
@@ -325,7 +325,7 @@ class ManagePlaylists extends Component
         $this->type = 'video';
         $this->level = null;
         $this->youtube_channel_id = '';
-        $this->order = 0;
+        $this->order = null;
         $this->youtubePlaylistUrl = '';
         $this->importTagIds = [];
         $this->importIsPublic = true;

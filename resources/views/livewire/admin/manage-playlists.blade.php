@@ -161,6 +161,46 @@
                         @error('description') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
 
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Language</label>
+                            <input wire:model="language" type="text" placeholder="en"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('language') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Type</label>
+                            <input wire:model="type" type="text" placeholder="video"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('type') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Level</label>
+                            <input wire:model="level" type="text" placeholder="A1, B2, ..."
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('level') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Order</label>
+                            <input wire:model="order" type="number" min="0"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('order') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">YouTube Channel ID</label>
+                            <input wire:model="youtube_channel_id" type="text" placeholder="UC..."
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            @error('youtube_channel_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
+                        Language, type and level set here are applied to every lesson in this playlist. Imported videos also inherit them, and their order, duration and YouTube channel ID are taken from the YouTube playlist.
+                    </div>
+
                     <div class="flex justify-end gap-3 pt-2">
                         <button type="button" wire:click="$set('showModal', false)"
                             class="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
@@ -243,7 +283,7 @@
                                     <span class="text-slate-700 dark:text-slate-300">Make imported lessons public</span>
                                 </label>
                                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
-                                    Auto-import currently brings YouTube metadata (title, description, thumbnail, URL, duration fetched from API). Transcript/text timing and a dedicated lesson language field are not auto-imported by the current schema.
+                                    Imported videos inherit the playlist language, type and level. Each lesson also gets its order from the YouTube playlist position, its duration, and its YouTube channel ID. Transcripts are not imported.
                                 </div>
                             </div>
                         </div>

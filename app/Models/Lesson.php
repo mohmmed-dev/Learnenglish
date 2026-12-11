@@ -27,7 +27,7 @@ class Lesson extends Model
         'type',
         'youtube_channel_id',
         'order',
-        'level'
+        'level',
     ];
 
     protected function casts(): array
@@ -47,12 +47,30 @@ class Lesson extends Model
             return $value;
         }
 
-        if (is_string($value) && !empty($value)) {
+        if (is_string($value) && ! empty($value)) {
             $decoded = json_decode($value, true);
+
             return is_array($decoded) ? $decoded : [];
         }
 
         return [];
+    }
+
+    /**
+     * Human-readable lesson duration (HH:MM:SS or MM:SS).
+     */
+    public function getFormattedTimeAttribute(): string
+    {
+        $seconds = max(0, (int) $this->time);
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+        $secs = $seconds % 60;
+
+        if ($hours > 0) {
+            return sprintf('%d:%02d:%02d', $hours, $minutes, $secs);
+        }
+
+        return sprintf('%d:%02d', $minutes, $secs);
     }
 
     public function category(): BelongsTo
@@ -98,6 +116,7 @@ class Lesson extends Model
         if (str_starts_with($this->file_url, 'http://') || str_starts_with($this->file_url, 'https://')) {
             return $this->file_url;
         }
+
         return Storage::url($this->file_url);
     }
 
