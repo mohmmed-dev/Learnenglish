@@ -28,6 +28,8 @@ class Lesson extends Model
         'youtube_channel_id',
         'order',
         'level',
+        'title_translations',
+        'description_translations',
     ];
 
     protected function casts(): array
@@ -35,6 +37,8 @@ class Lesson extends Model
         return [
             'body' => 'array',
             'is_public' => 'boolean',
+            'title_translations' => 'array',
+            'description_translations' => 'array',
         ];
     }
 

@@ -20,7 +20,17 @@ class Playlist extends Model
         'order',
         'level',
         'youtube_channel_id',
+        'title_translations',
+        'description_translations',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'title_translations' => 'array',
+            'description_translations' => 'array',
+        ];
+    }
 
     public function category(): BelongsTo
     {

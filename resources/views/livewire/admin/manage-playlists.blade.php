@@ -72,6 +72,11 @@
                                             class="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-300">No</button>
                                     </div>
                                 @else
+                                    <button wire:click="improvePlaylist({{ $playlist->id }})"
+                                        class="mr-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
+                                        title="تحسين عام (AI + ترجمة)">
+                                        تحسين عام
+                                    </button>
                                     <button wire:click="openEdit({{ $playlist->id }})"
                                         class="mr-2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400" title="Edit">
                                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -254,7 +259,7 @@
                             </div>
                             @error('youtubePlaylistUrl') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                             <p class="mt-1.5 text-[11px] text-slate-400">
-                                The playlist will be saved first if needed. Existing lessons with the same YouTube URL are updated (category/playlist/tags) without deleting transcript/body.
+                                سيتم dispatch مهمة AI لمعالجة قائمة التشغيل (توليد الوصف وتحضير الدروس). تأكد من تشغيل queue worker. الفيديوهات الأطول من 50 دقيقة يتم تخطيها.
                             </p>
                         </div>
 
