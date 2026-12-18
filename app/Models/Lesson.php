@@ -30,6 +30,8 @@ class Lesson extends Model
         'level',
         'title_translations',
         'description_translations',
+        'is_transliterate',
+        'is_ai_work',
     ];
 
     protected function casts(): array

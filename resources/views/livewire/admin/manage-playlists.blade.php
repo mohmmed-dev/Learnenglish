@@ -36,6 +36,7 @@
                         <th class="px-6 py-3.5 font-semibold text-slate-700 dark:text-slate-300">Name</th>
                         <th class="px-6 py-3.5 font-semibold text-slate-700 dark:text-slate-300">Category</th>
                         <th class="px-6 py-3.5 font-semibold text-slate-700 dark:text-slate-300">Lessons</th>
+                        <th class="px-6 py-3.5 font-semibold text-slate-700 dark:text-slate-300">AI / Translation</th>
                         <th class="px-6 py-3.5 text-right font-semibold text-slate-700 dark:text-slate-300">Actions</th>
                     </tr>
                 </thead>
@@ -62,6 +63,24 @@
                                     {{ $playlist->lessons_count }}
                                 </span>
                             </td>
+                            <td class="px-6 py-4">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span @class([
+                                        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                                        'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' => $playlist->is_ai_work,
+                                        'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' => ! $playlist->is_ai_work,
+                                    ])>
+                                        AI: {{ $playlist->is_ai_work ? 'تم' : 'لم' }}
+                                    </span>
+                                    <span @class([
+                                        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                                        'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' => $playlist->is_transliterate,
+                                        'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' => ! $playlist->is_transliterate,
+                                    ])>
+                                        ترجمة: {{ $playlist->is_transliterate ? 'تم' : 'لم' }}
+                                    </span>
+                                </div>
+                            </td>
                             <td class="px-6 py-4 text-right">
                                 @if($confirmingDelete === $playlist->id)
                                     <div class="inline-flex items-center gap-2">
@@ -74,7 +93,7 @@
                                 @else
                                     <button wire:click="improvePlaylist({{ $playlist->id }})"
                                         class="mr-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
-                                        title="تحسين عام (AI + ترجمة)">
+                                        title="يتحقق من حالة القائمة ثم يرسل المهام الناقصة فقط (AI + ترجمة)">
                                         تحسين عام
                                     </button>
                                     <button wire:click="openEdit({{ $playlist->id }})"
@@ -94,7 +113,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500">
+                            <td colspan="5" class="px-6 py-12 text-center text-slate-400 dark:text-slate-500">
                                 <svg class="mx-auto mb-3 h-10 w-10 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/>
                                 </svg>
@@ -259,7 +278,7 @@
                             </div>
                             @error('youtubePlaylistUrl') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                             <p class="mt-1.5 text-[11px] text-slate-400">
-                                سيتم dispatch مهمة AI لمعالجة قائمة التشغيل (توليد الوصف وتحضير الدروس). تأكد من تشغيل queue worker. الفيديوهات الأطول من 50 دقيقة يتم تخطيها.
+                                يتم إضافة القائمة والدروس مباشرة بدون AI أو Job. بعد ذلك استخدم زر «تحسين عام» الذي يتحقق من حالة القائمة ويرسل مهام AI والترجمة الناقصة فقط. الفيديوهات الأطول من 50 دقيقة يتم تخطيها.
                             </p>
                         </div>
 

@@ -441,7 +441,7 @@
         @endif
 
         <!-- YouTube Channel Banner Strip (Footer Callout) -->
-        <div class="rounded-3xl bg-linear-to-r from-red-600 via-red-500 to-rose-600 p-6 sm:p-8 text-white shadow-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+        {{-- <div class="rounded-3xl bg-linear-to-r from-red-600 via-red-500 to-rose-600 p-6 sm:p-8 text-white shadow-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
             <div class="flex items-center gap-4">
                 <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-red-600 shadow-md">
                     <svg class="h-8 w-8 fill-current" viewBox="0 0 24 24">
@@ -465,7 +465,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
                 </svg>
             </a>
-        </div>
+        </div> --}}
 
     </div>
 </div>

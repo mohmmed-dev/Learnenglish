@@ -2,13 +2,16 @@
 
 namespace App\Livewire\Admin;
 
+use App\Helpers\Slug;
 use App\Jobs\GenerateYoutubePlaylistContentJob;
 use App\Jobs\TranslateContentJob;
 use App\Models\Category;
+use App\Models\Lesson;
 use App\Models\Playlist;
 use App\Models\Tag;
 use App\Services\YouTubeService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -171,6 +174,9 @@ class ManagePlaylists extends Component
         ]);
     }
 
+    /**
+     * First-time add: create the playlist and import its videos directly (no AI, no queued job).
+     */
     public function importFromYoutube(YouTubeService $youtube): void
     {
         $this->validate([
@@ -179,20 +185,144 @@ class ManagePlaylists extends Component
             'importTagIds.*' => 'integer|exists:tags,id',
         ]);
 
+        $playlistData = $youtube->getPlaylistVideos($this->youtubePlaylistUrl);
+
+        if (! $playlistData || empty($playlistData['items'])) {
+            $this->addError('youtubePlaylistUrl', 'Could not fetch videos from this YouTube playlist. Check the URL/API key and make sure the playlist is public.');
+            $this->isImporting = false;
+
+            return;
+        }
+
+        // Fill empty form fields from YouTube so the playlist is added immediately.
+        if (trim($this->name) === '') {
+            $this->name = $playlistData['title'] ?: 'Untitled Playlist';
+        }
+        if (trim($this->slug) === '') {
+            $this->slug = Str::slug($this->name);
+        }
+        if (trim($this->description) === '') {
+            $this->description = $playlistData['description'] ?: 'No description available.';
+        }
+        if (trim($this->youtube_channel_id) === '') {
+            $this->youtube_channel_id = (string) ($playlistData['youtube_channel_id'] ?? '');
+        }
+
         $this->isImporting = true;
         $this->importResult = null;
 
-        // Dispatch AI job to create/import playlist and do the rest asynchronously.
-        GenerateYoutubePlaylistContentJob::dispatch(
-            youtubePlaylistUrl: $this->youtubePlaylistUrl,
-            categoryId: $this->category_id,
-            tagIds: collect($this->importTagIds)->map(fn ($id) => (int) $id)->all(),
-            isPublic: $this->importIsPublic,
-        );
+        $playlistId = $this->saveAndKeepOpen();
+        if (! $playlistId) {
+            $this->isImporting = false;
+
+            return;
+        }
+
+        $playlist = Playlist::findOrFail($playlistId);
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+        $tagIds = collect($this->importTagIds)->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+
+        DB::transaction(function () use ($playlist, $playlistData, $tagIds, &$created, &$updated, &$skipped): void {
+            foreach (array_values($playlistData['items']) as $index => $item) {
+                $youtubeUrl = $item['youtube_url'] ?? null;
+                $title = trim((string) ($item['title'] ?? ''));
+
+                if (! is_string($youtubeUrl) || $youtubeUrl === '' || $title === '') {
+                    $skipped++;
+
+                    continue;
+                }
+
+                // Skip videos longer than 50 minutes.
+                if ((int) ($item['duration_seconds'] ?? 0) > 3000) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $lesson = Lesson::query()->where('youtube_url', $youtubeUrl)->first();
+                $payload = [
+                    'category_id' => $playlist->category_id,
+                    'playlist_id' => $playlist->id,
+                    'title' => $title,
+                    'description' => (string) ($item['description'] ?? ''),
+                    'image_url' => $item['thumbnail'] ?? null,
+                    'youtube_url' => $youtubeUrl,
+                    'is_public' => $this->importIsPublic,
+                    'language' => $playlist->language ?: 'en',
+                    'type' => $playlist->type ?: 'video',
+                    'level' => $playlist->level,
+                    'youtube_channel_id' => (string) ($item['youtube_channel_id'] ?? $playlist->youtube_channel_id ?? ''),
+                    'order' => $index + 1,
+                    'time' => (int) ($item['duration_seconds'] ?? 0),
+                    'is_ai_work' => false,
+                    'is_transliterate' => false,
+                ];
+
+                if ($lesson) {
+                    $lesson->fill($payload);
+                    if (! $lesson->slug) {
+                        $lesson->slug = Slug::uniqueSlug($title, 'lessons');
+                    }
+                    $lesson->save();
+                    $updated++;
+                } else {
+                    $lesson = new Lesson($payload);
+                    $lesson->slug = Slug::uniqueSlug($title, 'lessons');
+                    $lesson->body = [];
+                    $lesson->save();
+                    $created++;
+                }
+
+                if ($tagIds !== []) {
+                    $lesson->tags()->syncWithoutDetaching($tagIds);
+                }
+            }
+
+            $channelId = (string) ($playlistData['youtube_channel_id'] ?? '');
+            $playlistUpdates = [];
+            if ($channelId !== '' && $channelId !== $playlist->youtube_channel_id) {
+                $playlistUpdates['youtube_channel_id'] = $channelId;
+                $this->youtube_channel_id = $channelId;
+            }
+
+            $totalTime = (int) $playlist->lessons()->sum('time');
+            if ($totalTime > 0) {
+                $playlistUpdates['time'] = $totalTime;
+            }
+
+            if ($playlistUpdates !== []) {
+                $playlist->update($playlistUpdates);
+            }
+        });
+
+        // A fresh import has not been improved or translated yet.
+        $playlist->update([
+            'is_ai_work' => false,
+            'is_transliterate' => false,
+            'title_translations' => [],
+            'description_translations' => [],
+        ]);
+        $playlist->lessons()->update([
+            'is_ai_work' => false,
+            'is_transliterate' => false,
+            'title_translations' => [],
+            'description_translations' => [],
+        ]);
+
+        $this->importResult = [
+            'playlist_title' => $playlistData['title'] ?: $playlist->name,
+            'total' => count($playlistData['items']),
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ];
 
         $this->youtubePlaylistUrl = '';
         $this->isImporting = false;
-        session()->flash('success', 'تم إرسال مهمة إنشاء/استيراد قائمة التشغيل عبر AI. شغّل queue worker لمتابعة التنفيذ.');
+        session()->flash('success', "Imported {$created} new lesson(s), updated {$updated} existing lesson(s). Use \"تحسين عام\" to run AI + translations.");
     }
 
     public function confirmDelete(int $id): void
@@ -207,14 +337,66 @@ class ManagePlaylists extends Component
         session()->flash('success', 'Playlist deleted.');
     }
 
+    /**
+     * Check the playlist state via the is_ai_work / is_transliterate flags and
+     * only dispatch the jobs that are still missing.
+     */
     public function improvePlaylist(int $id): void
     {
         $playlist = Playlist::findOrFail($id);
+        $lessons = $playlist->lessons()->get();
 
-        GenerateYoutubePlaylistContentJob::dispatch(existingPlaylistId: $playlist->id);
-        TranslateContentJob::dispatch(['ar', 'es', 'pt']);
+        $aiNeeded = ! $playlist->is_ai_work
+            || $lessons->contains(fn (Lesson $lesson) => ! $lesson->is_ai_work);
 
-        session()->flash('success', 'تم dispatch وظيفة التحسين العام والترجمة (ar/es/pt). تحقق من queue worker.');
+        $translationNeeded = ! $playlist->is_transliterate
+            || $this->needsTranslation($playlist)
+            || $lessons->contains(fn (Lesson $lesson) => ! $lesson->is_transliterate || $this->needsTranslation($lesson));
+
+        if (! $aiNeeded && ! $translationNeeded) {
+            session()->flash('success', 'القائمة مكتملة بالفعل (تحسين AI + ترجمة ar/es/pt). لا حاجة لإرسال مهام جديدة.');
+
+            return;
+        }
+
+        if ($aiNeeded) {
+            // This job re-generates content, then dispatches the translation job itself.
+            GenerateYoutubePlaylistContentJob::dispatch(existingPlaylistId: $playlist->id);
+        } elseif ($translationNeeded) {
+            TranslateContentJob::dispatch(['ar', 'es', 'pt'], $playlist->id);
+        }
+
+        $parts = [];
+        if ($aiNeeded) {
+            $parts[] = 'تحسين AI';
+        }
+        if ($translationNeeded && ! $aiNeeded) {
+            $parts[] = 'ترجمة ar/es/pt';
+        }
+
+        session()->flash('success', 'تم إرسال: '.implode(' + ', $parts).' عبر DeepSeek. تأكد من تشغيل queue worker.');
+    }
+
+    /**
+     * True when any of ar/es/pt is missing for a non-empty source field.
+     */
+    protected function needsTranslation(Playlist|Lesson $model): bool
+    {
+        $title = $model instanceof Playlist ? $model->name : $model->title;
+        $titleTranslations = $model->title_translations ?? [];
+        $descTranslations = $model->description_translations ?? [];
+
+        foreach (['ar', 'es', 'pt'] as $locale) {
+            if ($title && empty($titleTranslations[$locale])) {
+                return true;
+            }
+
+            if (! empty($model->description) && empty($descTranslations[$locale])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function cancelDelete(): void

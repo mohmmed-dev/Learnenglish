@@ -22,6 +22,8 @@ class Playlist extends Model
         'youtube_channel_id',
         'title_translations',
         'description_translations',
+        'is_transliterate',
+        'is_ai_work',
     ];
 
     protected function casts(): array

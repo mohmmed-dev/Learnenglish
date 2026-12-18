@@ -117,7 +117,7 @@ class YouTubeService
     /**
      * Fetch all videos from a YouTube playlist.
      *
-     * @return array{playlist_id:string,title:string,description:string,items:array<int,array{title:string,description:string,thumbnail:string,youtube_url:string,youtube_id:string,duration:string,position:int}>}|null
+     * @return array{playlist_id:string,title:string,description:string,youtube_channel_id:string,items:array<int,array{title:string,description:string,thumbnail:string,youtube_url:string,youtube_id:string,duration:string,position:int}>}|null
      */
     public function getPlaylistVideos(string $urlOrId): ?array
     {
@@ -163,10 +163,23 @@ class YouTubeService
                 $pageToken = $response['info']['nextPageToken'] ?? '';
             } while (is_string($pageToken) && $pageToken !== '');
 
+            // Channel ID: prefer the playlist snippet, then fall back to the first video.
+            $channelId = (string) ($playlist->snippet->channelId ?? '');
+            if ($channelId === '') {
+                foreach ($items as $item) {
+                    if (! empty($item['youtube_channel_id'])) {
+                        $channelId = (string) $item['youtube_channel_id'];
+
+                        break;
+                    }
+                }
+            }
+
             return [
                 'playlist_id' => $playlistId,
                 'title' => $playlist->snippet->title ?? '',
                 'description' => $playlist->snippet->description ?? '',
+                'youtube_channel_id' => $channelId,
                 'items' => array_values($items),
             ];
         } catch (\Throwable $e) {

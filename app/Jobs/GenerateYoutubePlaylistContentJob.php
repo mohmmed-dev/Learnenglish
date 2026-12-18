@@ -23,6 +23,11 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
 
     public int $timeout = 600;
 
+    // Use DeepSeek for content generation.
+    protected string $aiProvider = 'deepseek';
+
+    protected string $aiModel = 'deepseek-chat';
+
     public function __construct(
         public ?string $youtubePlaylistUrl = null,
         public ?int $categoryId = null,
@@ -45,10 +50,16 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
             $videoTitles = $playlist->lessons()->orderBy('order')->pluck('title')->filter()->values()->all();
             $aiPlaylistDescription = $this->generatePlaylistDescription($playlist->name, $videoTitles);
             if ($aiPlaylistDescription) {
-                $playlist->update(['description' => $aiPlaylistDescription]);
+                $playlist->update([
+                    'description' => $aiPlaylistDescription,
+                    'description_translations' => [],
+                    'is_transliterate' => false,
+                ]);
             }
 
-            $this->enrichLessonsInBatches($playlist);
+            $this->enrichPlaylistLessons($playlist, $videoTitles, $aiPlaylistDescription !== null);
+
+            TranslateContentJob::dispatch(['ar', 'es', 'pt'], $playlist->id);
 
             return;
         }
@@ -69,6 +80,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
 
         $playlistTitle = $playlistData['title'] ?: 'Untitled Playlist';
         $playlistSlug = Slug::uniqueSlug($playlistTitle, 'playlists');
+        $playlistChannelId = (string) ($playlistData['youtube_channel_id'] ?? '');
 
         // Create playlist (do not change title/slug from YouTube source intent)
         $playlist = Playlist::create([
@@ -79,20 +91,26 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
             'language' => 'en',
             'type' => 'video',
             'level' => null,
-            'youtube_channel_id' => '',
+            'youtube_channel_id' => $playlistChannelId,
             'order' => 0,
             'time' => 0,
+            'is_ai_work' => false,
+            'is_transliterate' => false,
         ]);
 
         // Generate playlist-level AI description (500-700 words) from video titles
         $videoTitles = collect($playlistData['items'])->pluck('title')->filter()->values()->all();
         $aiPlaylistDescription = $this->generatePlaylistDescription($playlistTitle, $videoTitles);
         if ($aiPlaylistDescription) {
-            $playlist->update(['description' => $aiPlaylistDescription]);
+            $playlist->update([
+                'description' => $aiPlaylistDescription,
+                'description_translations' => [],
+                'is_transliterate' => false,
+            ]);
         }
 
         // Import lessons from playlist videos
-        $firstChannelId = null;
+        $firstChannelId = $playlistChannelId !== '' ? $playlistChannelId : null;
         $totalTime = 0;
 
         foreach (array_values($playlistData['items']) as $index => $item) {
@@ -127,6 +145,8 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
                 'youtube_channel_id' => (string) ($item['youtube_channel_id'] ?? ''),
                 'order' => $index + 1,
                 'time' => (int) ($item['duration_seconds'] ?? 0),
+                'is_ai_work' => false,
+                'is_transliterate' => false,
             ]);
 
             if (! $lesson->exists || ! $lesson->slug) {
@@ -150,8 +170,11 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
             'time' => $totalTime,
         ]);
 
-        // Batch lessons in groups of 5 to generate tags (and optionally improved descriptions)
-        $this->enrichLessonsInBatches($playlist);
+        // Improve all lesson descriptions and assign 5 shared tags to the whole playlist.
+        $this->enrichPlaylistLessons($playlist, $videoTitles, $aiPlaylistDescription !== null);
+
+        // Translate playlist and its lessons to AR/ES/PT using DeepSeek.
+        TranslateContentJob::dispatch(['ar', 'es', 'pt'], $playlist->id);
     }
 
     /**
@@ -168,7 +191,11 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
                 .'Do NOT include the title as a heading; start directly with the description. '
                 .'Return only the description text (no markdown code fences).';
 
-            $response = agent('You are an SEO content writer for an English learning website.')->prompt($prompt);
+            $response = agent('You are an SEO content writer for an English learning website.')->prompt(
+                $prompt,
+                provider: $this->aiProvider,
+                model: $this->aiModel,
+            );
             $text = (string) ($response->text ?? $response);
 
             return trim($text) !== '' ? trim($text) : null;
@@ -183,78 +210,218 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
     }
 
     /**
-     * Send lessons in batches of 5 to AI to get improved descriptions (300-500 words) and tags.
+     * Generate one improved description per lesson and 5 shared tags for the entire playlist.
      */
-    protected function enrichLessonsInBatches(Playlist $playlist): void
+    protected function enrichPlaylistLessons(Playlist $playlist, array $videoTitles, bool $playlistDescriptionGenerated = false): void
     {
         $lessons = $playlist->lessons()->orderBy('order')->get();
 
-        $chunks = $lessons->chunk(5);
+        if ($lessons->isEmpty()) {
+            $playlist->update(['is_ai_work' => true]);
 
-        foreach ($chunks as $chunk) {
+            return;
+        }
+
+        $enrichedCount = 0;
+
+        // 1) Generate exactly 5 tags once for the whole playlist.
+        $tagNames = $this->generatePlaylistTags($playlist->name, $videoTitles);
+        $tagIds = [];
+        foreach ($tagNames as $tagName) {
+            $tagName = trim((string) $tagName);
+            if ($tagName === '') {
+                continue;
+            }
+            $tag = Tag::firstOrCreate(
+                ['slug' => Str::slug($tagName)],
+                ['name' => $tagName]
+            );
+            $tagIds[] = $tag->id;
+        }
+
+        // 2) Generate improved descriptions in batches of 5 from video title + original description.
+        foreach ($lessons->chunk(5) as $chunk) {
             $payload = $chunk->map(fn (Lesson $l) => [
                 'id' => $l->id,
                 'title' => $l->title,
                 'description' => (string) ($l->description ?? ''),
             ])->all();
 
-            try {
-                $lines = [];
-                foreach ($payload as $i => $item) {
-                    $lines[] = ($i + 1).". Title: {$item['title']}\n   Current description: ".mb_substr($item['description'], 0, 800);
-                }
-                $prompt = "For each of the following 5 lessons, write an improved lesson description in English of about 300-500 words (clear, helpful for learners, SEO-friendly). Also suggest 3-6 short tags (lowercase, simple words) for each lesson.\n\n"
-                    ."Lessons:\n".implode("\n\n", $lines)."\n\n"
-                    .'Return a JSON array only, no extra text. Each element must be: {"index": 1, "description": "...", "tags": ["tag1", "tag2"]}. Use the same order (index 1..N).';
+            $descriptions = $this->generateLessonDescriptions($payload, count($chunk));
 
-                $response = agent('You are helping create English learning lesson content. Return strict JSON only.')->prompt($prompt);
-                $text = trim((string) ($response->text ?? $response));
-                if (preg_match('/\[[\s\S]*\]/', $text, $m)) {
-                    $text = $m[0];
-                }
-                $data = json_decode($text, true);
-
-                if (! is_array($data)) {
-                    Log::warning('GenerateYoutubePlaylistContentJob: AI batch returned invalid JSON', ['playlist_id' => $playlist->id]);
-
+            foreach ($payload as $index => $item) {
+                $lesson = Lesson::find($item['id']);
+                if (! $lesson) {
                     continue;
                 }
 
-                foreach ($data as $entry) {
-                    $idx = ((int) ($entry['index'] ?? 0)) - 1;
-                    if ($idx < 0 || ! isset($payload[$idx])) {
-                        continue;
-                    }
-                    $lesson = Lesson::find($payload[$idx]['id']);
-                    if (! $lesson) {
-                        continue;
-                    }
+                $lessonChanged = false;
 
-                    if (! empty($entry['description']) && is_string($entry['description'])) {
-                        $lesson->description = trim($entry['description']);
-                        $lesson->save();
-                    }
+                $newDescription = $descriptions[$index] ?? null;
+                if (is_string($newDescription)
+                    && trim($newDescription) !== ''
+                    && trim($newDescription) !== trim((string) ($item['description'] ?? ''))
+                ) {
+                    $lesson->description = trim($newDescription);
+                    // The English text changed -> old translations are stale.
+                    $lesson->description_translations = [];
+                    $lesson->is_transliterate = false;
+                    $lessonChanged = true;
+                    $enrichedCount++;
+                }
 
-                    if (! empty($entry['tags']) && is_array($entry['tags'])) {
-                        foreach ($entry['tags'] as $tagName) {
-                            $tagName = trim((string) $tagName);
-                            if ($tagName === '') {
-                                continue;
-                            }
-                            $tag = Tag::firstOrCreate(
-                                ['slug' => Str::slug($tagName)],
-                                ['name' => $tagName]
-                            );
-                            $lesson->tags()->syncWithoutDetaching([$tag->id]);
-                        }
-                    }
+                if ($tagIds !== []) {
+                    $lesson->tags()->sync($tagIds);
+                    $lessonChanged = true;
+                }
+
+                if ($lessonChanged) {
+                    $lesson->is_ai_work = true;
+                }
+
+                $lesson->save();
+            }
+        }
+
+        // Only mark the playlist as processed when AI actually changed something.
+        if ($enrichedCount > 0 || $playlistDescriptionGenerated) {
+            $playlist->update(['is_ai_work' => true]);
+        }
+    }
+
+    /**
+     * Ask AI for exactly 5 short lowercase tags for the playlist.
+     *
+     * @return array<int, string>
+     */
+    protected function generatePlaylistTags(string $playlistTitle, array $videoTitles): array
+    {
+        $titlesList = implode("\n- ", $videoTitles);
+        $prompt = "Playlist title: \"{$playlistTitle}\".\nVideo titles:\n- {$titlesList}\n\n"
+            .'Suggest exactly 5 short, simple, lowercase tags (1-2 words each) that describe this playlist for an English learning website. '
+            .'Return STRICT JSON only: {"tags":["tag1","tag2","tag3","tag4","tag5"]}. No extra text.';
+
+        $data = $this->askAiJson(
+            'You are an SEO tagging assistant. Return only the requested JSON.',
+            $prompt,
+            ['tags' => []]
+        );
+
+        $tags = $data['tags'] ?? [];
+        if (! is_array($tags)) {
+            return [];
+        }
+
+        $tags = array_values(array_filter(array_map(
+            fn ($tag) => trim((string) $tag),
+            $tags
+        )));
+
+        return array_slice($tags, 0, 5);
+    }
+
+    /**
+     * Ask AI for improved 300-500 word descriptions for one batch of lessons.
+     * Falls back to the original YouTube description when AI output is missing.
+     *
+     * @param  array<int, array{id: int, title: string, description: string}>  $payload
+     * @return array<int, string>
+     */
+    protected function generateLessonDescriptions(array $payload, int $expectedCount): array
+    {
+        $lines = [];
+        foreach ($payload as $i => $item) {
+            $lines[] = ($i + 1).". Title: {$item['title']}\n   Original description: ".mb_substr($item['description'], 0, 1200);
+        }
+
+        $prompt = 'For each lesson below, write an improved English description of about 300-500 words. '
+            .'It must be based on the video title and its original description: explain what the learner will learn, '
+            .'make it clear, engaging, SEO-friendly and useful. Do NOT change the title. '
+            ."Lessons:\n".implode("\n\n", $lines)."\n\n"
+            .'Return STRICT JSON only: {"descriptions":["description 1","description 2",...]} '
+            .'with exactly '.$expectedCount.' strings in the same order.';
+
+        $data = $this->askAiJson(
+            'You are an expert English-learning content writer. Return only the requested JSON.',
+            $prompt,
+            ['descriptions' => []]
+        );
+
+        $descriptions = $data['descriptions'] ?? [];
+        if (! is_array($descriptions)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($payload as $index => $item) {
+            $value = $descriptions[$index] ?? ($item['description'] ?? '');
+            $result[$index] = is_string($value) ? trim($value) : (string) ($item['description'] ?? '');
+        }
+
+        return $result;
+    }
+
+    /**
+     * Call DeepSeek and robustly decode its JSON response (with up to 2 retries).
+     *
+     * @param  array<string, mixed>  $fallback
+     * @return array<string, mixed>
+     */
+    protected function askAiJson(string $instructions, string $prompt, array $fallback): array
+    {
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            try {
+                $response = agent($instructions)->prompt(
+                    $prompt.($attempt > 0 ? "\n\nIMPORTANT: Your previous response was invalid. Return valid JSON only." : ''),
+                    provider: $this->aiProvider,
+                    model: $this->aiModel,
+                );
+
+                $text = trim((string) ($response->text ?? $response));
+                $decoded = $this->decodeJsonResponse($text);
+                if (is_array($decoded)) {
+                    return $decoded;
                 }
             } catch (\Throwable $e) {
-                Log::warning('GenerateYoutubePlaylistContentJob: AI batch enrichment failed', [
-                    'playlist_id' => $playlist->id,
+                Log::warning('GenerateYoutubePlaylistContentJob: AI JSON request failed', [
+                    'attempt' => $attempt + 1,
                     'error' => $e->getMessage(),
                 ]);
             }
         }
+
+        return $fallback;
+    }
+
+    /**
+     * Extract and decode JSON from a possibly fenced / noisy AI response.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function decodeJsonResponse(string $text): ?array
+    {
+        $text = trim($text);
+        if (preg_match('/```(?:json)?\s*([\s\S]*?)```/i', $text, $m)) {
+            $text = trim($m[1]);
+        } elseif (preg_match('/(\{[\s\S]*\})/', $text, $m)) {
+            $text = $m[1];
+        }
+
+        $data = json_decode($text, true);
+        if (is_array($data)) {
+            return $data;
+        }
+
+        // Last resort: capture balanced braces manually.
+        $start = strpos($text, '{');
+        $end = strrpos($text, '}');
+        if ($start !== false && $end !== false && $end > $start) {
+            $data = json_decode(substr($text, $start, $end - $start + 1), true);
+            if (is_array($data)) {
+                return $data;
+            }
+        }
+
+        return null;
     }
 }

@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\GenerateYoutubePlaylistContentJob;
+use App\Jobs\TranslateContentJob;
 use App\Livewire\Admin\ManagePlaylists;
 use App\Models\Playlist;
 use App\Models\User;
 use App\Services\YouTubeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -19,7 +22,7 @@ class ManagePlaylistsImportTest extends TestCase
         return User::factory()->create(['is_adman' => true]);
     }
 
-    public function test_youtube_import_inherits_playlist_settings_and_video_metadata(): void
+    private function fakeYouTube(): void
     {
         $this->app->instance(YouTubeService::class, new class extends YouTubeService
         {
@@ -29,6 +32,7 @@ class ManagePlaylistsImportTest extends TestCase
                     'playlist_id' => 'PL-test',
                     'title' => 'Test Playlist',
                     'description' => 'Test description',
+                    'youtube_channel_id' => 'UC-playlist-channel',
                     'items' => [
                         [
                             'title' => 'Video One',
@@ -54,36 +58,104 @@ class ManagePlaylistsImportTest extends TestCase
                 ];
             }
         });
+    }
+
+    public function test_youtube_import_adds_playlist_directly_with_channel_ids_and_pending_flags(): void
+    {
+        $this->fakeYouTube();
 
         Livewire::actingAs($this->adminUser())
             ->test(ManagePlaylists::class)
             ->call('openCreate')
-            ->set('name', 'Imported Playlist')
-            ->set('slug', 'imported-playlist')
-            ->set('description', 'Imported from YouTube')
-            ->set('language', 'ar')
-            ->set('type', 'podcast')
-            ->set('level', 'B1')
             ->set('youtubePlaylistUrl', 'https://www.youtube.com/playlist?list=PL-test')
             ->call('importFromYoutube')
             ->assertHasNoErrors();
 
-        $playlist = Playlist::where('slug', 'imported-playlist')->firstOrFail();
+        $playlist = Playlist::where('slug', 'test-playlist')->firstOrFail();
 
-        $this->assertSame('ar', $playlist->language);
-        $this->assertSame('podcast', $playlist->type);
-        $this->assertSame('B1', $playlist->level);
-        $this->assertSame('UC-video-channel', $playlist->youtube_channel_id);
-        $this->assertSame(420, $playlist->time);
+        $this->assertSame('UC-playlist-channel', $playlist->youtube_channel_id);
+        $this->assertSame(420, (int) $playlist->time);
+        $this->assertFalse((bool) $playlist->is_ai_work);
+        $this->assertFalse((bool) $playlist->is_transliterate);
 
-        $lessons = $playlist->lessons()->get();
-
+        $lessons = $playlist->lessons()->orderBy('order')->get();
         $this->assertCount(2, $lessons);
         $this->assertSame([1, 2], $lessons->pluck('order')->all());
-        $this->assertSame([120, 300], $lessons->pluck('time')->all());
-        $this->assertSame(['ar', 'ar'], $lessons->pluck('language')->all());
-        $this->assertSame(['podcast', 'podcast'], $lessons->pluck('type')->all());
-        $this->assertSame(['B1', 'B1'], $lessons->pluck('level')->all());
-        $this->assertSame('UC-video-channel', $lessons->first()->youtube_channel_id);
+        $this->assertSame([120, 300], $lessons->pluck('time')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame(['UC-video-channel', 'UC-video-channel'], $lessons->pluck('youtube_channel_id')->all());
+        $this->assertSame([false, false], $lessons->pluck('is_ai_work')->map(fn ($v) => (bool) $v)->all());
+        $this->assertSame([false, false], $lessons->pluck('is_transliterate')->map(fn ($v) => (bool) $v)->all());
+    }
+
+    public function test_improve_playlist_dispatches_ai_and_translation_jobs_when_pending(): void
+    {
+        Queue::fake();
+
+        $playlist = Playlist::create([
+            'name' => 'Pending Playlist',
+            'slug' => 'pending-playlist',
+            'description' => 'Desc',
+            'language' => 'en',
+            'type' => 'video',
+            'order' => 0,
+            'time' => 0,
+            'is_ai_work' => false,
+            'is_transliterate' => false,
+        ]);
+
+        Livewire::actingAs($this->adminUser())
+            ->test(ManagePlaylists::class)
+            ->call('improvePlaylist', $playlist->id);
+
+        Queue::assertPushed(GenerateYoutubePlaylistContentJob::class);
+    }
+
+    public function test_improve_playlist_skips_jobs_when_already_processed(): void
+    {
+        Queue::fake();
+
+        $playlist = Playlist::create([
+            'name' => 'Done Playlist',
+            'slug' => 'done-playlist',
+            'description' => 'Desc',
+            'language' => 'en',
+            'type' => 'video',
+            'order' => 0,
+            'time' => 0,
+            'title_translations' => ['ar' => 'عنوان', 'es' => 'Titulo', 'pt' => 'Titulo'],
+            'description_translations' => ['ar' => 'وصف', 'es' => 'Descripcion', 'pt' => 'Descricao'],
+            'is_ai_work' => true,
+            'is_transliterate' => true,
+        ]);
+
+        Livewire::actingAs($this->adminUser())
+            ->test(ManagePlaylists::class)
+            ->call('improvePlaylist', $playlist->id);
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_improve_playlist_dispatches_translation_only_when_ai_done(): void
+    {
+        Queue::fake();
+
+        $playlist = Playlist::create([
+            'name' => 'Translated Later',
+            'slug' => 'translated-later',
+            'description' => 'Desc',
+            'language' => 'en',
+            'type' => 'video',
+            'order' => 0,
+            'time' => 0,
+            'is_ai_work' => true,
+            'is_transliterate' => false,
+        ]);
+
+        Livewire::actingAs($this->adminUser())
+            ->test(ManagePlaylists::class)
+            ->call('improvePlaylist', $playlist->id);
+
+        Queue::assertPushed(TranslateContentJob::class);
+        Queue::assertNotPushed(GenerateYoutubePlaylistContentJob::class);
     }
 }
