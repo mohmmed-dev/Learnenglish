@@ -167,7 +167,8 @@ class TranslateContentJob implements ShouldQueue
                 ."- Keep meaning natural and clear for language learners.\n"
                 ."- Do not add explanations or quotes.\n"
                 ."- Keep names/brands/YouTube channel names in English when appropriate.\n"
-                ."- Return only the translated text.\n\n"
+                ."- If the text contains HTML tags (<p>, <strong>, <ul>, <li>, etc.), preserve the HTML structure/tags exactly and translate only the visible text.\n"
+                ."- Return only the translated text/HTML.\n\n"
                 ."TEXT:\n{$text}";
 
             $response = agent('You are a professional translator. Return only the translation.')->prompt(

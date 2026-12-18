@@ -25,26 +25,26 @@ class LessonController extends Controller
         $query = Lesson::where('is_public', true)
             ->with(['category', 'playlist', 'tags']);
 
-        if (!empty($search)) {
+        if (! empty($search)) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
-        if (!empty($categorySlug)) {
+        if (! empty($categorySlug)) {
             $query->whereHas('category', function ($q) use ($categorySlug) {
                 $q->where('slug', $categorySlug);
             });
         }
 
-        if (!empty($tagSlug)) {
+        if (! empty($tagSlug)) {
             $query->whereHas('tags', function ($q) use ($tagSlug) {
                 $q->where('slug', $tagSlug);
             });
         }
 
-        if (!empty($playlistSlug)) {
+        if (! empty($playlistSlug)) {
             $query->whereHas('playlist', function ($q) use ($playlistSlug) {
                 $q->where('slug', $playlistSlug);
             });
@@ -52,7 +52,7 @@ class LessonController extends Controller
 
         $lessons = $query->latest()->paginate(9)->withQueryString();
 
-        $categories = Category::withCount(['lessons' => fn($q) => $q->where('is_public', true)])
+        $categories = Category::withCount(['lessons' => fn ($q) => $q->where('is_public', true)])
             ->orderBy('name')
             ->get();
 
@@ -63,10 +63,10 @@ class LessonController extends Controller
         $title = __('English Lessons & Videos | LearnEnglish Audio');
         $description = __('Browse our collection of real YouTube-powered English lessons. Listen, practice with audio transcripts, and improve your English step by step.');
 
-        if (!empty($categorySlug)) {
+        if (! empty($categorySlug)) {
             $cat = $categories->firstWhere('slug', $categorySlug);
             if ($cat) {
-                $title = $cat->name . ' - ' . __('Lessons') . ' | LearnEnglish Audio';
+                $title = $cat->name.' - '.__('Lessons').' | LearnEnglish Audio';
                 $description = $cat->description ?: $description;
             }
         }
@@ -110,7 +110,7 @@ class LessonController extends Controller
 
         // Extract YouTube video ID
         $youtubeId = null;
-        if (!empty($lesson->youtube_url)) {
+        if (! empty($lesson->youtube_url)) {
             if (preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i', $lesson->youtube_url, $matches)) {
                 $youtubeId = $matches[1];
             }
@@ -156,9 +156,9 @@ class LessonController extends Controller
             $transcriptLines = [];
         }
 
-        // SEO metadata
-        $seoTitle = $lesson->title . ' | LearnEnglish Audio';
-        $seoDesc = Str::limit(strip_tags($lesson->description), 160) ?: __('Watch and listen to this English lesson with real synchronized audio transcripts.');
+        // SEO metadata (localized with English fallback)
+        $seoTitle = $lesson->localized_title.' | LearnEnglish Audio';
+        $seoDesc = Str::limit(strip_tags($lesson->localized_description), 160) ?: __('Watch and listen to this English lesson with real synchronized audio transcripts.');
 
         $breadcrumbs = [
             ['name' => __('Home'), 'url' => route('home')],
@@ -173,7 +173,7 @@ class LessonController extends Controller
         }
 
         $breadcrumbs[] = [
-            'name' => $lesson->title,
+            'name' => $lesson->localized_title,
             'url' => route('lessons.show', $lesson->slug),
         ];
 

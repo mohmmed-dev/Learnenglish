@@ -6,8 +6,8 @@
 @php
     $isModel = $playlist instanceof \App\Models\Playlist;
 
-    $title = $isModel ? $playlist->name : ($playlist['title'] ?? '');
-    $description = $isModel ? $playlist->description : ($playlist['description'] ?? '');
+    $title = $isModel ? $playlist->localized_name : ($playlist['title'] ?? '');
+    $description = $isModel ? strip_tags($playlist->localized_description) : ($playlist['description'] ?? '');
     $slug = $isModel ? $playlist->slug : ($playlist['slug'] ?? null);
     $countText = $isModel
         ? ($playlist->lessons_count . ' ' . trans_choice('Lesson|Lessons', $playlist->lessons_count))

@@ -185,11 +185,15 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
         try {
             $titlesList = implode("\n- ", $videoTitles);
             $prompt = "The playlist title is: \"{$playlistTitle}\". "
-                ."The playlist contains lessons/videos with these titles:\n- {$titlesList}\n\n"
-                .'Write a detailed, helpful playlist description in English (500-700 words). '
-                .'Requirements: clear engaging English for learners, SEO-friendly, useful for readers. '
-                .'Do NOT include the title as a heading; start directly with the description. '
-                .'Return only the description text (no markdown code fences).';
+                . "The playlist contains lessons/videos with these titles:\n- {$titlesList}\n\n"
+                . 'Write a detailed, helpful playlist description in English (300-600 words). '
+                . "Requirements:\n"
+                . "- Use clean HTML formatting only: <p>, <strong>, <ul>, <li> (no markdown, no code fences).\n"
+                . "- Make it easy to read and safe to store/display directly in a website/database.\n"
+                . "- Integrate common SEO keywords naturally (e.g. learn English, English listening, vocabulary, pronunciation, ESL lessons) without keyword stuffing.\n"
+                . "- Use an attractive, motivating style for English learners.\n"
+                . "- Do NOT include the title as a heading; start directly with the description.\n"
+                . '- Return only the HTML description.';
 
             $response = agent('You are an SEO content writer for an English learning website.')->prompt(
                 $prompt,
@@ -241,7 +245,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
 
         // 2) Generate improved descriptions in batches of 5 from video title + original description.
         foreach ($lessons->chunk(5) as $chunk) {
-            $payload = $chunk->map(fn (Lesson $l) => [
+            $payload = $chunk->map(fn(Lesson $l) => [
                 'id' => $l->id,
                 'title' => $l->title,
                 'description' => (string) ($l->description ?? ''),
@@ -258,7 +262,8 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
                 $lessonChanged = false;
 
                 $newDescription = $descriptions[$index] ?? null;
-                if (is_string($newDescription)
+                if (
+                    is_string($newDescription)
                     && trim($newDescription) !== ''
                     && trim($newDescription) !== trim((string) ($item['description'] ?? ''))
                 ) {
@@ -298,8 +303,8 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
     {
         $titlesList = implode("\n- ", $videoTitles);
         $prompt = "Playlist title: \"{$playlistTitle}\".\nVideo titles:\n- {$titlesList}\n\n"
-            .'Suggest exactly 5 short, simple, lowercase tags (1-2 words each) that describe this playlist for an English learning website. '
-            .'Return STRICT JSON only: {"tags":["tag1","tag2","tag3","tag4","tag5"]}. No extra text.';
+            . 'Suggest exactly 5 short, simple, lowercase tags (1-2 words each) that describe this playlist for an English learning website. '
+            . 'Return STRICT JSON only: {"tags":["tag1","tag2","tag3","tag4","tag5"]}. No extra text.';
 
         $data = $this->askAiJson(
             'You are an SEO tagging assistant. Return only the requested JSON.',
@@ -313,7 +318,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
         }
 
         $tags = array_values(array_filter(array_map(
-            fn ($tag) => trim((string) $tag),
+            fn($tag) => trim((string) $tag),
             $tags
         )));
 
@@ -331,15 +336,19 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
     {
         $lines = [];
         foreach ($payload as $i => $item) {
-            $lines[] = ($i + 1).". Title: {$item['title']}\n   Original description: ".mb_substr($item['description'], 0, 1200);
+            $lines[] = ($i + 1) . ". Title: {$item['title']}\n   Original description: " . mb_substr($item['description'], 0, 1200);
         }
 
-        $prompt = 'For each lesson below, write an improved English description of about 300-500 words. '
-            .'It must be based on the video title and its original description: explain what the learner will learn, '
-            .'make it clear, engaging, SEO-friendly and useful. Do NOT change the title. '
-            ."Lessons:\n".implode("\n\n", $lines)."\n\n"
-            .'Return STRICT JSON only: {"descriptions":["description 1","description 2",...]} '
-            .'with exactly '.$expectedCount.' strings in the same order.';
+        $prompt = 'For each lesson below, write an improved English description of about 200-300 words. '
+            . 'It must be based on the video title and its original description: explain what the learner will learn, '
+            . 'make it clear, engaging, SEO-friendly and useful for English learners. Do NOT change the title. '
+            . "Requirements for each description:\n"
+            . "- Use clean HTML formatting only: <p>, <strong>, <ul>, <li> (no markdown, no code fences).\n"
+            . "- Make it easy to read and safe to store/display directly in a website/database.\n"
+            . "- Integrate common SEO keywords naturally (learn English, English lesson, vocabulary, listening practice, pronunciation, ESL) without keyword stuffing.\n"
+            . "Lessons:\n" . implode("\n\n", $lines) . "\n\n"
+            . 'Return STRICT JSON only: {"descriptions":["<p>...</p>","<p>...</p>"]} '
+            . 'with exactly ' . $expectedCount . ' strings in the same order. Each description must be HTML.';
 
         $data = $this->askAiJson(
             'You are an expert English-learning content writer. Return only the requested JSON.',
@@ -372,7 +381,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
                 $response = agent($instructions)->prompt(
-                    $prompt.($attempt > 0 ? "\n\nIMPORTANT: Your previous response was invalid. Return valid JSON only." : ''),
+                    $prompt . ($attempt > 0 ? "\n\nIMPORTANT: Your previous response was invalid. Return valid JSON only." : ''),
                     provider: $this->aiProvider,
                     model: $this->aiModel,
                 );

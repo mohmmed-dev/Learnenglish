@@ -88,7 +88,7 @@
         </div>
 
         <!-- Google Registration / Sign-in Card for Guests -->
-        @guest
+        {{-- @guest
             <div class="relative overflow-hidden rounded-3xl border border-indigo-100 bg-linear-to-r from-blue-50 via-indigo-50/40 to-white p-5 sm:p-6 shadow-sm dark:border-indigo-500/20 dark:from-slate-900 dark:via-indigo-950/20 dark:to-slate-900">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div class="flex items-center gap-3.5">
@@ -124,7 +124,7 @@
                     </a>
                 </div>
             </div>
-        @endguest
+        @endguest --}}
 
         <!-- Featured Video Spotlight (Clean YouTube Spotlight Banner) -->
         {{-- @if(empty($activeCategory) && empty($activeType) && $featured)

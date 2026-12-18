@@ -9,7 +9,7 @@
             <span class="text-base-content/30 shrink-0">/</span>
             <a href="{{ route('playlists.index') }}" class="hover:text-[#0066E6] transition-colors shrink-0">{{ __('Playlists') }}</a>
             <span class="text-base-content/30 shrink-0">/</span>
-            <span class="text-base-content font-bold truncate max-w-xs">{{ $playlist->name }}</span>
+            <span class="text-base-content font-bold truncate max-w-xs">{{ $playlist->localized_name }}</span>
         </nav>
 
         <!-- Playlist Hero Banner -->
@@ -30,13 +30,17 @@
                 </div>
 
                 <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl leading-tight">
-                    {{ $playlist->name }}
+                    {{ $playlist->localized_name }}
                 </h1>
 
                 @if($playlist->description)
-                    <p class="text-base leading-relaxed text-white/85 sm:text-lg">
-                        {{ $playlist->description }}
-                    </p>
+                <div class="collapse collapse-arrow w-full shadow-0">
+                    <input type="checkbox" />
+                    <div class="collapse-title font-semibold">{{ __('Description') }}</div>
+                    <div class="collapse-content text-sm leading-relaxed text-white/90 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mb-1 [&_strong]:text-white">
+                        {!! $playlist->localized_description !!}
+                    </div>
+                </div>
                 @endif
             </div>
         </div>
@@ -69,7 +73,7 @@
                             <!-- Thumbnail -->
                             <div class="relative aspect-video sm:w-56 shrink-0 overflow-hidden rounded-2xl bg-slate-900">
                                 @if($lesson->image_url)
-                                    <img src="{{ $lesson->image_url }}" alt="{{ $lesson->title }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
+                                    <img src="{{ $lesson->image_url }}" alt="{{ $lesson->localized_title }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
                                 @else
                                     <div class="h-full w-full bg-gradient-to-br from-[#0066E6] to-[#003e8c] flex items-center justify-center text-white font-bold">
                                         EN
@@ -95,18 +99,18 @@
                                     @endif
                                     @if(!empty($lesson->audio_url))
                                         <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                                            🎧 {{ __('Audio Included') }}
+                                             {{ __('Audio Included') }}
                                         </span>
                                     @endif
                                     @if(!empty($lesson->body))
                                         <span class="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
-                                            📝 {{ count($lesson->body) }} {{ __('Phrases') }}
+                                             {{ count($lesson->body) }} {{ __('Phrases') }}
                                         </span>
                                     @endif
                                 </div>
 
                                 <h3 class="text-base sm:text-lg font-bold text-base-content group-hover:text-[#0066E6] transition-colors leading-snug">
-                                    {{ $lesson->title }}
+                                    {{ $lesson->localized_title }}
                                 </h3>
 
                                 <p class="text-xs sm:text-sm text-base-content/65 line-clamp-2 leading-relaxed">

@@ -6,8 +6,8 @@
 @php
     $isModel = $video instanceof \App\Models\Lesson;
 
-    $title = $isModel ? $video->title : ($video['title'] ?? '');
-    $description = $isModel ? $video->description : ($video['description'] ?? '');
+    $title = $isModel ? $video->localized_title : ($video['title'] ?? '');
+    $description = $isModel ? strip_tags($video->localized_description) : ($video['description'] ?? '');
     $slug = $isModel ? $video->slug : ($video['slug'] ?? null);
     $categoryName = $isModel ? ($video->category?->name ?? __('English')) : ($video['topic'] ?? __('English'));
     $level = $isModel ? ($video->tags->first()?->name ?? __('Lesson')) : ($video['level'] ?? __('Lesson'));
@@ -108,8 +108,8 @@
                 </svg>
             </span>
             @if($isModel && $video->playlist)
-                <span class="text-xs text-base-content/50 truncate max-w-[140px]" title="{{ $video->playlist->name }}">
-                    {{ $video->playlist->name }}
+                <span class="text-xs text-base-content/50 truncate max-w-[140px]" title="{{ $video->playlist->localized_name }}">
+                    {{ $video->playlist->localized_name }}
                 </span>
             @endif
         </div>

@@ -185,7 +185,7 @@
                 @guest
                     <a
                         href="{{ route('provider.redirect', 'google') }}"
-                        class="btn btn-sm rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 shadow-sm transition-all hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 flex items-center gap-2 px-3"
+                        class="btn btn-sm rounded-xl border border-slate-200 bg-white  text-slate-800 shadow-sm transition-all hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 flex items-center gap-2 px-3"
                         title="{{ __('Sign in with Google') }}"
                     >
                         <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24">

@@ -31,7 +31,34 @@ class Playlist extends Model
         return [
             'title_translations' => 'array',
             'description_translations' => 'array',
+            'is_ai_work' => 'boolean',
+            'is_transliterate' => 'boolean',
         ];
+    }
+
+    public function getLocalizedNameAttribute(): string
+    {
+        return $this->localizedValue($this->name, $this->title_translations ?? []);
+    }
+
+    public function getLocalizedDescriptionAttribute(): string
+    {
+        return $this->localizedValue((string) ($this->description ?? ''), $this->description_translations ?? []);
+    }
+
+    /**
+     * @param  array<string, mixed>  $translations
+     */
+    protected function localizedValue(string $fallback, array $translations): string
+    {
+        $locale = app()->getLocale();
+        if ($locale === 'en') {
+            return $fallback;
+        }
+
+        $value = $translations[$locale] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? $value : $fallback;
     }
 
     public function category(): BelongsTo

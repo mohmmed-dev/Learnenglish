@@ -41,7 +41,34 @@ class Lesson extends Model
             'is_public' => 'boolean',
             'title_translations' => 'array',
             'description_translations' => 'array',
+            'is_ai_work' => 'boolean',
+            'is_transliterate' => 'boolean',
         ];
+    }
+
+    public function getLocalizedTitleAttribute(): string
+    {
+        return $this->localizedValue($this->title, $this->title_translations ?? []);
+    }
+
+    public function getLocalizedDescriptionAttribute(): string
+    {
+        return $this->localizedValue((string) ($this->description ?? ''), $this->description_translations ?? []);
+    }
+
+    /**
+     * @param  array<string, mixed>  $translations
+     */
+    protected function localizedValue(string $fallback, array $translations): string
+    {
+        $locale = app()->getLocale();
+        if ($locale === 'en') {
+            return $fallback;
+        }
+
+        $value = $translations[$locale] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? $value : $fallback;
     }
 
     /**
