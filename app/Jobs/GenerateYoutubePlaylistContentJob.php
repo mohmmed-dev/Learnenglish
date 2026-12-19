@@ -12,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -21,7 +22,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $timeout = 600;
+    public int $timeout = 1800;
 
     // Use DeepSeek for content generation.
     protected string $aiProvider = 'deepseek';
@@ -34,6 +35,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
         public array $tagIds = [],
         public bool $isPublic = true,
         public ?int $existingPlaylistId = null,
+        public bool $onlyMissing = true,
     ) {}
 
     public function handle(YouTubeService $youtube): void
@@ -47,19 +49,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
                 return;
             }
 
-            $videoTitles = $playlist->lessons()->orderBy('order')->pluck('title')->filter()->values()->all();
-            $aiPlaylistDescription = $this->generatePlaylistDescription($playlist->name, $videoTitles);
-            if ($aiPlaylistDescription) {
-                $playlist->update([
-                    'description' => $aiPlaylistDescription,
-                    'description_translations' => [],
-                    'is_transliterate' => false,
-                ]);
-            }
-
-            $this->enrichPlaylistLessons($playlist, $videoTitles, $aiPlaylistDescription !== null);
-
-            TranslateContentJob::dispatch(['ar', 'es', 'pt'], $playlist->id);
+            $this->processExistingPlaylist($playlist);
 
             return;
         }
@@ -98,7 +88,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
             'is_transliterate' => false,
         ]);
 
-        // Generate playlist-level AI description (500-700 words) from video titles
+        // Generate playlist-level AI description (400-600 words) from video titles
         $videoTitles = collect($playlistData['items'])->pluck('title')->filter()->values()->all();
         $aiPlaylistDescription = $this->generatePlaylistDescription($playlistTitle, $videoTitles);
         if ($aiPlaylistDescription) {
@@ -170,20 +160,88 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
             'time' => $totalTime,
         ]);
 
-        // Improve all lesson descriptions and assign 5 shared tags to the whole playlist.
-        $this->enrichPlaylistLessons($playlist, $videoTitles, $aiPlaylistDescription !== null);
+        // Improve only lessons that still need AI work and assign 5 shared tags.
+        $pendingLessons = $playlist->lessons()->where('is_ai_work', false)->orderBy('order')->get();
+        $this->enrichPlaylistLessons($playlist, $pendingLessons, $aiPlaylistDescription !== null);
 
-        // Translate playlist and its lessons to AR/ES/PT using DeepSeek.
-        TranslateContentJob::dispatch(['ar', 'es', 'pt'], $playlist->id);
+        // Translate only missing locales/fields.
+        (new TranslateContentJob(['ar', 'es', 'pt'], $playlist->id))->handle();
     }
 
     /**
-     * Generate playlist description (500-700 words) from video titles using AI.
+     * Process an existing playlist with minimal token usage:
+     * - generate playlist description only when is_ai_work is false
+     * - generate lesson descriptions only for lessons where is_ai_work is false
+     * - translate only missing locales/fields
+     */
+    protected function processExistingPlaylist(Playlist $playlist): void
+    {
+        $lessons = $playlist->lessons()->orderBy('order')->get();
+
+        // 1) Playlist description: only when AI work is not done yet.
+        $playlistDescriptionGenerated = false;
+        if (! $playlist->is_ai_work) {
+            $videoTitles = $lessons->pluck('title')->filter()->values()->take(80)->all();
+            $aiPlaylistDescription = $this->generatePlaylistDescription($playlist->name, $videoTitles);
+            if ($aiPlaylistDescription) {
+                $playlist->update([
+                    'description' => $aiPlaylistDescription,
+                    // Description changed -> translations must be regenerated.
+                    'description_translations' => [],
+                    'is_transliterate' => false,
+                ]);
+                $playlistDescriptionGenerated = true;
+            }
+        }
+
+        // 2) Lessons: only those that still need AI work (or missing description).
+        $lessonsNeedingAi = $lessons->filter(function (Lesson $lesson): bool {
+            if (! $this->onlyMissing) {
+                return true;
+            }
+
+            return ! $lesson->is_ai_work || trim((string) $lesson->description) === '';
+        })->values();
+
+        $this->enrichPlaylistLessons($playlist, $lessonsNeedingAi, $playlistDescriptionGenerated);
+
+        // 3) Translations: only missing locales/fields (TranslateContentJob skips existing values).
+        $playlist->refresh();
+        $needsTranslation = ! $playlist->is_transliterate || $this->modelNeedsTranslation($playlist);
+        $lessonsNeedTranslation = $playlist->lessons()->get()->contains(function (Lesson $lesson): bool {
+            return ! $lesson->is_transliterate || $this->modelNeedsTranslation($lesson);
+        });
+
+        if ($needsTranslation || $lessonsNeedTranslation) {
+            (new TranslateContentJob(['ar', 'es', 'pt'], $playlist->id))->handle();
+        }
+    }
+
+    protected function modelNeedsTranslation(Playlist|Lesson $model): bool
+    {
+        $title = $model instanceof Playlist ? $model->name : $model->title;
+        $titleTranslations = $model->title_translations ?? [];
+        $descTranslations = $model->description_translations ?? [];
+
+        foreach (['ar', 'es', 'pt'] as $locale) {
+            if (! empty($title) && empty($titleTranslations[$locale])) {
+                return true;
+            }
+            if (! empty($model->description) && empty($descTranslations[$locale])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Generate playlist description (400-600 words) from video titles using AI.
      */
     protected function generatePlaylistDescription(string $playlistTitle, array $videoTitles): ?string
     {
         try {
-            $titlesList = implode("\n- ", $videoTitles);
+            $titlesList = implode("\n- ", array_slice(array_values($videoTitles), 0, 80));
             $prompt = "The playlist title is: \"{$playlistTitle}\". "
                 . "The playlist contains lessons/videos with these titles:\n- {$titlesList}\n\n"
                 . 'Write a detailed, helpful playlist description in English (300-600 words). '
@@ -214,37 +272,27 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
     }
 
     /**
-     * Generate one improved description per lesson and 5 shared tags for the entire playlist.
+     * Generate improved descriptions only for pending lessons and assign 5 shared tags.
+     *
+     * @param  Collection<int, Lesson>  $lessonsNeedingAi
      */
-    protected function enrichPlaylistLessons(Playlist $playlist, array $videoTitles, bool $playlistDescriptionGenerated = false): void
+    protected function enrichPlaylistLessons(Playlist $playlist, $lessonsNeedingAi, bool $playlistDescriptionGenerated = false): void
     {
-        $lessons = $playlist->lessons()->orderBy('order')->get();
+        $allLessons = $playlist->lessons()->with('tags:id')->orderBy('order')->get();
 
-        if ($lessons->isEmpty()) {
+        if ($allLessons->isEmpty()) {
             $playlist->update(['is_ai_work' => true]);
 
             return;
         }
 
+        // 1) Reuse existing playlist tags when possible (saves one AI call).
+        $tagIds = $this->resolvePlaylistTagIds($playlist, $allLessons);
+
         $enrichedCount = 0;
 
-        // 1) Generate exactly 5 tags once for the whole playlist.
-        $tagNames = $this->generatePlaylistTags($playlist->name, $videoTitles);
-        $tagIds = [];
-        foreach ($tagNames as $tagName) {
-            $tagName = trim((string) $tagName);
-            if ($tagName === '') {
-                continue;
-            }
-            $tag = Tag::firstOrCreate(
-                ['slug' => Str::slug($tagName)],
-                ['name' => $tagName]
-            );
-            $tagIds[] = $tag->id;
-        }
-
-        // 2) Generate improved descriptions in batches of 5 from video title + original description.
-        foreach ($lessons->chunk(5) as $chunk) {
+        // 2) Generate descriptions only for lessons that still need AI work.
+        foreach ($lessonsNeedingAi->chunk(5) as $chunk) {
             $payload = $chunk->map(fn(Lesson $l) => [
                 'id' => $l->id,
                 'title' => $l->title,
@@ -275,23 +323,78 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
                     $enrichedCount++;
                 }
 
-                if ($tagIds !== []) {
-                    $lesson->tags()->sync($tagIds);
+                // Mark as AI-processed even if model returned same/fallback text,
+                // so we don't keep retrying and burning tokens.
+                if (! $lesson->is_ai_work) {
+                    $lesson->is_ai_work = true;
                     $lessonChanged = true;
                 }
 
-                if ($lessonChanged) {
-                    $lesson->is_ai_work = true;
+                if ($tagIds !== []) {
+                    $lesson->tags()->syncWithoutDetaching($tagIds);
                 }
 
-                $lesson->save();
+                if ($lessonChanged) {
+                    $lesson->save();
+                }
             }
         }
 
-        // Only mark the playlist as processed when AI actually changed something.
-        if ($enrichedCount > 0 || $playlistDescriptionGenerated) {
+        // Ensure existing lessons get the shared tags too (no AI call).
+        if ($tagIds !== []) {
+            $allLessons->each(function (Lesson $lesson) use ($tagIds): void {
+                $lesson->tags()->syncWithoutDetaching($tagIds);
+            });
+        }
+
+        // Mark playlist AI as done when playlist description was generated or
+        // there are no lessons left needing AI work.
+        $remainingAi = $playlist->lessons()->where('is_ai_work', false)->exists();
+        if ($playlistDescriptionGenerated || ! $remainingAi) {
             $playlist->update(['is_ai_work' => true]);
         }
+    }
+
+    /**
+     * @param  Collection<int, Lesson>  $allLessons
+     * @return array<int, int>
+     */
+    protected function resolvePlaylistTagIds(Playlist $playlist, $allLessons): array
+    {
+        $existingTagIds = $allLessons
+            ->flatMap(fn(Lesson $lesson) => $lesson->tags->pluck('id'))
+            ->filter()
+            ->unique()
+            ->take(5)
+            ->values()
+            ->all();
+
+        if (count($existingTagIds) >= 5) {
+            return $existingTagIds;
+        }
+
+        // Fall back to tags explicitly passed by admin/import.
+        if ($this->tagIds !== []) {
+            return collect($this->tagIds)->map(fn($id) => (int) $id)->filter()->unique()->values()->all();
+        }
+
+        $videoTitles = $allLessons->pluck('title')->filter()->values()->take(40)->all();
+        $tagNames = $this->generatePlaylistTags($playlist->name, $videoTitles);
+
+        $tagIds = [];
+        foreach ($tagNames as $tagName) {
+            $tagName = trim((string) $tagName);
+            if ($tagName === '') {
+                continue;
+            }
+            $tag = Tag::firstOrCreate(
+                ['slug' => Str::slug($tagName)],
+                ['name' => $tagName]
+            );
+            $tagIds[] = $tag->id;
+        }
+
+        return array_slice($tagIds, 0, 5);
     }
 
     /**
@@ -326,7 +429,7 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
     }
 
     /**
-     * Ask AI for improved 300-500 word descriptions for one batch of lessons.
+     * Ask AI for improved 300 word descriptions for one batch of lessons.
      * Falls back to the original YouTube description when AI output is missing.
      *
      * @param  array<int, array{id: int, title: string, description: string}>  $payload
@@ -336,19 +439,14 @@ class GenerateYoutubePlaylistContentJob implements ShouldQueue
     {
         $lines = [];
         foreach ($payload as $i => $item) {
-            $lines[] = ($i + 1) . ". Title: {$item['title']}\n   Original description: " . mb_substr($item['description'], 0, 1200);
+            $lines[] = ($i + 1) . ". Title: {$item['title']}\n   Original description: " . mb_substr($item['description'], 0, 600);
         }
 
-        $prompt = 'For each lesson below, write an improved English description of about 200-300 words. '
-            . 'It must be based on the video title and its original description: explain what the learner will learn, '
-            . 'make it clear, engaging, SEO-friendly and useful for English learners. Do NOT change the title. '
-            . "Requirements for each description:\n"
-            . "- Use clean HTML formatting only: <p>, <strong>, <ul>, <li> (no markdown, no code fences).\n"
-            . "- Make it easy to read and safe to store/display directly in a website/database.\n"
-            . "- Integrate common SEO keywords naturally (learn English, English lesson, vocabulary, listening practice, pronunciation, ESL) without keyword stuffing.\n"
+        $prompt = 'Write an improved English lesson description (180-260 words) for each lesson below. '
+            . 'Base it on the title + original description. '
+            . "Rules: HTML only (<p>,<strong>,<ul>,<li>), no markdown/fences; SEO keywords naturally (learn English, vocabulary, listening, pronunciation, ESL); clear and motivating for learners. Do not invent facts.\n"
             . "Lessons:\n" . implode("\n\n", $lines) . "\n\n"
-            . 'Return STRICT JSON only: {"descriptions":["<p>...</p>","<p>...</p>"]} '
-            . 'with exactly ' . $expectedCount . ' strings in the same order. Each description must be HTML.';
+            . 'Return STRICT JSON only: {"descriptions":["<p>...</p>"]} with exactly ' . $expectedCount . ' HTML strings in same order.';
 
         $data = $this->askAiJson(
             'You are an expert English-learning content writer. Return only the requested JSON.',

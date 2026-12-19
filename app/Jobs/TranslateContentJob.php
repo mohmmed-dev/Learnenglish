@@ -45,6 +45,12 @@ class TranslateContentJob implements ShouldQueue
             $query->whereKey($this->playlistId);
         }
 
+        $query->where(function ($q): void {
+            $q->where('is_transliterate', false)
+                ->orWhereNull('title_translations')
+                ->orWhereNull('description_translations');
+        });
+
         $query->chunkById(20, function ($playlists): void {
             foreach ($playlists as $playlist) {
                 $titleTranslations = $playlist->title_translations ?? [];
@@ -91,6 +97,13 @@ class TranslateContentJob implements ShouldQueue
         if ($this->playlistId) {
             $query->where('playlist_id', $this->playlistId);
         }
+
+        // Skip lessons already marked as fully translated (saves token/API calls).
+        $query->where(function ($q): void {
+            $q->where('is_transliterate', false)
+                ->orWhereNull('title_translations')
+                ->orWhereNull('description_translations');
+        });
 
         $query->chunkById(20, function ($lessons): void {
             foreach ($lessons as $lesson) {

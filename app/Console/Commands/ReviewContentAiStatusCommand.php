@@ -36,12 +36,17 @@ class ReviewContentAiStatusCommand extends Command
             foreach ($playlists as $playlist) {
                 $lessons = $playlist->lessons;
 
-                $aiNeeded = ! $playlist->is_ai_work
-                    || $lessons->contains(fn (Lesson $lesson) => ! $lesson->is_ai_work);
+                // Playlist description AI: only when playlist is_ai_work is false.
+                $playlistDescAiNeeded = ! $playlist->is_ai_work || trim((string) $playlist->description) === '';
 
-                $translationNeeded = ! $playlist->is_transliterate
-                    || $this->needsTranslation($playlist)
-                    || $lessons->contains(fn (Lesson $lesson) => ! $lesson->is_transliterate || $this->needsTranslation($lesson));
+                // Lesson AI: only lessons that are not AI-processed yet.
+                $lessonsNeedingAi = $lessons->filter(fn (Lesson $lesson) => ! $lesson->is_ai_work || trim((string) $lesson->description) === '');
+                $aiNeeded = $playlistDescAiNeeded || $lessonsNeedingAi->isNotEmpty();
+
+                // Translation: playlist or any lesson missing translations / flag.
+                $playlistNeedsTranslation = ! $playlist->is_transliterate || $this->needsTranslation($playlist);
+                $lessonsNeedTranslation = $lessons->contains(fn (Lesson $lesson) => ! $lesson->is_transliterate || $this->needsTranslation($lesson));
+                $translationNeeded = $playlistNeedsTranslation || $lessonsNeedTranslation;
 
                 if (! $aiNeeded && ! $translationNeeded) {
                     $skipped++;
@@ -50,7 +55,13 @@ class ReviewContentAiStatusCommand extends Command
                 }
 
                 if ($aiNeeded) {
-                    $this->line(($dryRun ? '[dry-run] ' : '')."AI+translate job -> playlist #{$playlist->id} ({$playlist->name})");
+                    // One job handles missing AI work (playlist desc only if needed, pending lessons only) + missing translations.
+                    $this->line(($dryRun ? '[dry-run] ' : '')
+                        ."AI job -> playlist #{$playlist->id} ({$playlist->name})"
+                        .' [playlist_desc_ai='.($playlistDescAiNeeded ? 'yes' : 'no')
+                        .", lessons_ai={$lessonsNeedingAi->count()}]"
+                        .($translationNeeded ? ' + translation' : ''));
+
                     if (! $dryRun) {
                         GenerateYoutubePlaylistContentJob::dispatch(existingPlaylistId: $playlist->id);
                     }
@@ -59,7 +70,7 @@ class ReviewContentAiStatusCommand extends Command
                     continue;
                 }
 
-                // AI done, only translation missing.
+                // Playlist/lessons AI already done; only translation is missing.
                 $this->line(($dryRun ? '[dry-run] ' : '')."Translate job -> playlist #{$playlist->id} ({$playlist->name})");
                 if (! $dryRun) {
                     TranslateContentJob::dispatch(['ar', 'es', 'pt'], $playlist->id);
