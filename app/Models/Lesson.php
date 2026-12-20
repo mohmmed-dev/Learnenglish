@@ -31,6 +31,8 @@ class Lesson extends Model
         'title_translations',
         'description_translations',
         'is_transliterate',
+        'has_transcript',
+        'error_transcript',
         'is_ai_work',
     ];
 
@@ -43,6 +45,7 @@ class Lesson extends Model
             'description_translations' => 'array',
             'is_ai_work' => 'boolean',
             'is_transliterate' => 'boolean',
+            'has_transcript' => 'boolean',
         ];
     }
 
@@ -90,6 +93,75 @@ class Lesson extends Model
     }
 
     /**
+     * Get normalized transcript lines for the frontend player.
+     * Prefers transcripts table (compressed s/e/t), falls back to legacy body (start/end/text).
+     *
+     * @return array<int, array{index: int, start: string, end: string, text: string}>
+     */
+    public function transcriptLines(): array
+    {
+        $segments = [];
+
+        $transcript = $this->relationLoaded('transcript') ? $this->transcript : $this->transcript()->first();
+        if ($transcript && is_array($transcript->content) && $transcript->content !== []) {
+            $segments = $transcript->content;
+        } elseif (! empty($this->body)) {
+            $segments = $this->body;
+        }
+
+        $lines = [];
+        foreach (array_values($segments) as $i => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $text = trim((string) ($row['text'] ?? $row['t'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+
+            $start = $row['start'] ?? $row['s'] ?? 0;
+            $end = $row['end'] ?? $row['e'] ?? 0;
+
+            $lines[] = [
+                'index' => (int) ($row['index'] ?? ($i + 1)),
+                'start' => $this->formatTranscriptTime($start),
+                'end' => $this->formatTranscriptTime($end),
+                'text' => $text,
+            ];
+        }
+
+        return $lines;
+    }
+
+    protected function formatTranscriptTime(mixed $value): string
+    {
+        if (is_string($value)) {
+            $value = trim($value);
+            if ($value === '') {
+                return '0:00.000';
+            }
+            // Already formatted.
+            if (str_contains($value, ':')) {
+                return $value;
+            }
+
+            $value = (float) $value;
+        }
+
+        $seconds = max(0.0, (float) $value);
+        $hours = (int) floor($seconds / 3600);
+        $minutes = (int) floor(($seconds % 3600) / 60);
+        $secs = $seconds - ($hours * 3600) - ($minutes * 60);
+
+        if ($hours > 0) {
+            return sprintf('%d:%02d:%06.3f', $hours, $minutes, $secs);
+        }
+
+        return sprintf('%02d:%06.3f', $minutes, $secs);
+    }
+
+    /**
      * Human-readable lesson duration (HH:MM:SS or MM:SS).
      */
     public function getFormattedTimeAttribute(): string
@@ -119,6 +191,11 @@ class Lesson extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'lesson_tags');
+    }
+
+    public function transcript()
+    {
+        return $this->hasOne(Transcript::class);
     }
 
     /**

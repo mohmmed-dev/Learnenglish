@@ -46,4 +46,9 @@ return [
         'channel_url' => env('YOUTUBE_CHANNEL_URL', 'https://www.youtube.com/'),
     ],
 
+    'apify' => [
+        'token' => env('APIFY_TOKEN'),
+        'youtube_actor_id' => env('APIFY_YOUTUBE_ACTOR_ID', 'vKlQCAJRI72MdyK1u'),
+    ],
+
 ];

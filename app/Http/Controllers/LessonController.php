@@ -105,7 +105,7 @@ class LessonController extends Controller
 
         $lesson = Lesson::where('slug', $slug)
             ->where('is_public', true)
-            ->with(['category', 'playlist', 'tags'])
+            ->with(['category', 'playlist', 'tags', 'transcript'])
             ->firstOrFail();
 
         // Extract YouTube video ID
@@ -146,15 +146,8 @@ class LessonController extends Controller
                 ->get();
         }
 
-        // Body transcript lines (decode JSON safely if string, or cast from array)
-        $body = $lesson->body;
-        if (is_string($body)) {
-            $transcriptLines = json_decode($body, true) ?? [];
-        } elseif (is_array($body)) {
-            $transcriptLines = $body;
-        } else {
-            $transcriptLines = [];
-        }
+        // Transcript lines: prefer transcripts table (compressed JSON), fallback to legacy body.
+        $transcriptLines = $lesson->transcriptLines();
 
         // SEO metadata (localized with English fallback)
         $seoTitle = $lesson->localized_title.' | LearnEnglish Audio';
