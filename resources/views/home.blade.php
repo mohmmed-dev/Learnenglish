@@ -430,9 +430,9 @@
                                 <h3 class="text-sm font-bold text-base-content group-hover:text-[#0066E6] transition-colors leading-snug line-clamp-2">
                                     {{ $plTitle }}
                                 </h3>
-                                <p class="text-xs text-base-content/60 line-clamp-1 mt-1">
-                                    {!! $plDesc !!}
-                                </p>
+                                {{-- <p class="text-xs text-base-content/60 line-clamp-1 mt-1">
+                                    {{ $plDesc }}
+                                </p> --}}
                             </div>
                         </a>
                     @endforeach

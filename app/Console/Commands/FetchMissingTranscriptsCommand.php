@@ -50,7 +50,7 @@ class FetchMissingTranscriptsCommand extends Command
             $query->limit($limit);
         }
 
-        $lessons = $query->get(['id', 'youtube_url', 'playlist_id', 'title']);
+        $lessons = $query->get(['id', 'youtube_url']);
 
         if ($lessons->isEmpty()) {
             $this->info('No lessons need transcript fetching.');
@@ -65,25 +65,31 @@ class FetchMissingTranscriptsCommand extends Command
             ->all();
 
         $batches = array_chunk($urls, $batchSize);
+
+        if (! $dryRun && $retryErrors) {
+            // Clear stale errors in one query (much faster than per-batch updates).
+            Lesson::query()
+                ->whereIn('id', $lessons->pluck('id')->all())
+                ->where('has_transcript', false)
+                ->update(['error_transcript' => null]);
+        }
+
         $dispatched = 0;
-
         foreach ($batches as $index => $batchUrls) {
-            $this->line(($dryRun ? '[dry-run] ' : '').'Transcript batch #'.($index + 1).' ('.count($batchUrls).' URLs)');
-
-            if (! $dryRun) {
+            if ($dryRun) {
+                $this->line('[dry-run] Transcript batch #'.($index + 1).' ('.count($batchUrls).' URLs)');
+            } else {
                 $job = ScrapeYoutubeBatchJob::dispatch($batchUrls);
                 if ($delaySeconds > 0) {
                     $job->delay(now()->addSeconds($index * $delaySeconds));
                 }
-
-                // Clear stale errors for lessons we are retrying now.
-                Lesson::query()
-                    ->whereIn('youtube_url', $batchUrls)
-                    ->where('has_transcript', false)
-                    ->update(['error_transcript' => null]);
             }
 
             $dispatched++;
+
+            if ($dispatched % 100 === 0) {
+                $this->line("Dispatched {$dispatched}/".count($batches).' batches...');
+            }
         }
 
         $this->info("Done. Lessons matched: {$lessons->count()}, URL batches: ".count($batches).", dispatched: {$dispatched}.");
