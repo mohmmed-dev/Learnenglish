@@ -23,7 +23,7 @@ class LessonController extends Controller
         $playlistSlug = $request->get('playlist');
 
         $query = Lesson::where('is_public', true)
-            ->with(['category', 'playlist', 'tags']);
+            ->with(['category', 'playlist', 'tags', 'transcript:id,lesson_id,lang']);
 
         if (! empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -52,7 +52,7 @@ class LessonController extends Controller
 
         $lessons = $query->latest()->paginate(9)->withQueryString();
 
-        $categories = Category::withCount(['lessons' => fn ($q) => $q->where('is_public', true)])
+        $categories = Category::withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->orderBy('name')
             ->get();
 
@@ -66,7 +66,7 @@ class LessonController extends Controller
         if (! empty($categorySlug)) {
             $cat = $categories->firstWhere('slug', $categorySlug);
             if ($cat) {
-                $title = $cat->name.' - '.__('Lessons').' | LearnEnglish Audio';
+                $title = $cat->name . ' - ' . __('Lessons') . ' | LearnEnglish Audio';
                 $description = $cat->description ?: $description;
             }
         }
@@ -150,7 +150,7 @@ class LessonController extends Controller
         $transcriptLines = $lesson->transcriptLines();
 
         // SEO metadata (localized with English fallback)
-        $seoTitle = $lesson->localized_title.' | LearnEnglish Audio';
+        $seoTitle = $lesson->localized_title . ' | LearnEnglish Audio';
         $seoDesc = Str::limit(strip_tags($lesson->localized_description), 160) ?: __('Watch and listen to this English lesson with real synchronized audio transcripts.');
 
         $breadcrumbs = [

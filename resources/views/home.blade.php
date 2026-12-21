@@ -431,7 +431,7 @@
                                     {{ $plTitle }}
                                 </h3>
                                 <p class="text-xs text-base-content/60 line-clamp-1 mt-1">
-                                    {{ $plDesc }}
+                                    {!! $plDesc !!}
                                 </p>
                             </div>
                         </a>

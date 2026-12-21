@@ -11,11 +11,13 @@
     $slug = $isModel ? $video->slug : ($video['slug'] ?? null);
     $categoryName = $isModel ? ($video->category?->name ?? __('English')) : ($video['topic'] ?? __('English'));
     $level = $isModel ? ($video->tags->first()?->name ?? __('Lesson')) : ($video['level'] ?? __('Lesson'));
-    $duration = $isModel ? '15:00' : ($video['duration'] ?? '10:00');
+    $duration = $isModel ? ($video->formatted_time ?: null) : ($video['duration'] ?? '10:00');
     $posterClass = !$isModel ? ($video['poster'] ?? 'poster-brand') : 'poster-brand';
     $imageUrl = $isModel ? $video->image_url : null;
     $hasAudio = $isModel ? !empty($video->audio_url) : false;
-    $hasBody = $isModel ? !empty($video->body) : false;
+    $hasBody = $isModel
+        ? ((bool) ($video->has_transcript ?? false) || !empty($video->body) || ($video->relationLoaded('transcript') && $video->transcript !== null))
+        : false;
 
     // Extract youtube ID if not set directly
     $youtubeId = null;
@@ -78,6 +80,12 @@
                 </span>
             @endif
         </div>
+
+        @if(!empty($duration))
+            <span class="absolute bottom-4 right-4 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-bold text-white backdrop-blur">
+                {{ $duration }}
+            </span>
+        @endif
 
         <!-- Center Play Button -->
         <span class="absolute inset-0 flex items-center justify-center">

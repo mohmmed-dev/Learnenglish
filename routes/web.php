@@ -22,10 +22,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('set-locale/{locale}', LanguageController::class)
     ->where(['locale' => 'ar|en|es|pt'])
     ->name('set.locale');
-
-// ── SEO & Sitemap ─────────────────────────────────────────────────────────────
-Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
-Route::get('sitemap', SitemapController::class);
+Route::get('sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('sitemap', [SitemapController::class, 'index']);
+Route::get('sitemaps/static.xml', [SitemapController::class, 'static'])->name('sitemap.static');
+Route::get('sitemaps/lessons-{page}.xml', [SitemapController::class, 'lessons'])->whereNumber('page')->name('sitemap.lessons');
+Route::get('sitemaps/playlists.xml', [SitemapController::class, 'playlists'])->name('sitemap.playlists');
+Route::get('sitemaps/categories.xml', [SitemapController::class, 'categories'])->name('sitemap.categories');
 
 Route::get('/', function () {
     return redirect()->to(app()->getLocale());
@@ -39,6 +41,7 @@ Route::post('logout', function () {
     auth()->logout();
     request()->session()->invalidate();
     request()->session()->regenerateToken();
+
     return redirect()->back();
 })->name('logout');
 
@@ -79,10 +82,10 @@ Route::prefix('{locale}')
         Route::get('category/{slug}', [CategoryController::class, 'show'])->name('categories.show');
         Route::get('category-alias/{slug}', [CategoryController::class, 'show'])->name('category.show');
         // Info Routes
-        Route::get("/privacy-policy", [InfoController::class, "privacyPolicy"])->name("privacy.policy");
-        Route::get("/terms-of-use", [InfoController::class, "termsOfUse"])->name("terms.of.use");
-        Route::get("/contact-us", [InfoController::class, "contactUs"])->name("contact.us");
-        Route::post("/contact-us", [InfoController::class, "handleContact"])->name("contact.submit");
+        Route::get('/privacy-policy', [InfoController::class, 'privacyPolicy'])->name('privacy.policy');
+        Route::get('/terms-of-use', [InfoController::class, 'termsOfUse'])->name('terms.of.use');
+        Route::get('/contact-us', [InfoController::class, 'contactUs'])->name('contact.us');
+        Route::post('/contact-us', [InfoController::class, 'handleContact'])->name('contact.submit');
 
         // ── Translation API ───────────────────────────────────────────────────
         Route::post('translate', [TranslationController::class, 'translate'])
