@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
@@ -18,7 +18,7 @@ use App\Livewire\Admin\ManageUsers;
 use App\Livewire\MyFlashcards;
 use Illuminate\Support\Facades\Route;
 
-// ── Language switching ────────────────────────────────────────────────────────
+// Language switching
 Route::get('set-locale/{locale}', LanguageController::class)
     ->where(['locale' => 'ar|en|es|pt'])
     ->name('set.locale');
@@ -29,11 +29,13 @@ Route::get('sitemaps/lessons-{page}.xml', [SitemapController::class, 'lessons'])
 Route::get('sitemaps/playlists.xml', [SitemapController::class, 'playlists'])->name('sitemap.playlists');
 Route::get('sitemaps/categories.xml', [SitemapController::class, 'categories'])->name('sitemap.categories');
 
+Route::view('offline', 'offline')->name('offline');
+
 Route::get('/', function () {
     return redirect()->to(app()->getLocale());
 });
 
-// ── Social Auth ───────────────────────────────────────────────────────────────
+// Social Auth
 Route::get('auth/{provider}/redirect', [ProviderController::class, 'providerRedirect'])
     ->name('provider.redirect');
 Route::get('auth/{provider}/callback', [ProviderController::class, 'providerCallback']);
@@ -45,7 +47,7 @@ Route::post('logout', function () {
     return redirect()->back();
 })->name('logout');
 
-// ── Admin Panel ───────────────────────────────────────────────────────────────
+// Admin Panel
 Route::prefix('admin')
     ->middleware(['web', 'admin'])
     ->name('admin.')
@@ -61,7 +63,7 @@ Route::prefix('admin')
         Route::get('/users', ManageUsers::class)->name('users');
     });
 
-// ── App Frontend Routes ───────────────────────────────────────────────────────
+// App Frontend Routes
 Route::prefix('{locale}')
     ->where(['locale' => 'ar|en|es|pt'])
     ->group(function () {
@@ -87,12 +89,12 @@ Route::prefix('{locale}')
         Route::get('/contact-us', [InfoController::class, 'contactUs'])->name('contact.us');
         Route::post('/contact-us', [InfoController::class, 'handleContact'])->name('contact.submit');
 
-        // ── Translation API ───────────────────────────────────────────────────
+        // Translation API
         Route::post('translate', [TranslationController::class, 'translate'])
             ->name('translate')
             ->middleware('throttle:30,1');
 
-        // ── Flashcards (Carts) ────────────────────────────────────────────────
+        // Flashcards (Carts)
         Route::middleware('auth')->group(function () {
             Route::post('carts', [CartController::class, 'store'])->name('carts.store');
             Route::delete('carts/{cart}', [CartController::class, 'destroy'])->name('carts.destroy');

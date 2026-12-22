@@ -9,7 +9,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'install-button' => true,
+    'install-button' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -19,17 +19,21 @@ return [
     */
 
     'manifest' => [
+        'id' => '/',
         'name' => 'Learn English Audio',
-        'short_name' => 'Learn English Audio',
+        'short_name' => 'Learn English',
         'background_color' => '#6777ef',
-        'display' => 'fullscreen',
+        'display' => 'standalone',
         'description' => 'Learn English Audio',
         'theme_color' => '#6777ef',
+        'start_url' => '/',
+        'scope' => '/',
         'icons' => [
             [
-                'src' => 'logo.png',
+                'src' => '/logo.png',
                 'sizes' => '512x512',
                 'type' => 'image/png',
+                'purpose' => 'any maskable',
             ],
         ],
     ],

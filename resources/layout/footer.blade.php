@@ -4,11 +4,6 @@
             <!-- Brand & Mission -->
             <div class="space-y-4 md:col-span-2">
                 <a href="{{ route('home') }}" class="flex items-center gap-2.5" aria-label="{{ __('LearnEnglish Audio home') }}">
-                    <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#0066E6] to-[#4094f7] text-white shadow-lg shadow-[#0066E6]/25">
-                        <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm5 2.2v8.6L15 12 9 7.7Z"></path>
-                        </svg>
-                    </span>
                     <span class="text-lg font-extrabold tracking-tight">LearnEnglish<span class="text-[#0066E6]">Audio</span></span>
                 </a>
                 <p class="max-w-md text-sm leading-relaxed text-base-content/65">
@@ -46,6 +41,11 @@
                     <li><a href="{{ route('contact.us') }}" class="transition-colors hover:text-[#0066E6] flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-[#0066E6]"></span>{{ __('Contact Us') }}</a></li>
                     <li><a href="{{ route('privacy.policy') }}" class="transition-colors hover:text-[#0066E6]">{{ __('Privacy Policy') }}</a></li>
                     <li><a href="{{ route('terms.of.use') }}" class="transition-colors hover:text-[#0066E6]">{{ __('Terms of Use') }}</a></li>
+                    <li>
+                        <button type="button" data-notification-toggle class="transition-colors hover:text-[#0066E6] text-left">
+                            {{ __('Enable notifications') }}
+                        </button>
+                    </li>
                 </ul>
             </div>
 

@@ -17,7 +17,7 @@ class SitemapController extends Controller
     /**
      * Supported locales for localized URLs.
      */
-    protected array $locales = ['en', 'ar', 'es', 'pt'];
+    protected array $locales = ['en'];
 
     /**
      * Lessons per sitemap file (x4 locales = URLs per file).
@@ -104,7 +104,7 @@ class SitemapController extends Controller
                 ->where('is_public', true)
                 ->whereNotNull('slug')
                 ->where('slug', '!=', '')
-                ->select(['id', 'slug', 'title', 'image_url', 'updated_at'])
+                ->select(['id', 'slug', 'title', 'updated_at'])
                 ->orderBy('id')
                 ->forPage($page, $this->lessonsPerSitemap)
                 ->get()
@@ -123,14 +123,6 @@ class SitemapController extends Controller
                                     route('lessons.show', ['locale' => $altLocale, 'slug' => $lesson->slug]),
                                     $altLocale
                                 );
-                            }
-
-                            if (! empty($lesson->image_url)) {
-                                $imgUrl = str_starts_with($lesson->image_url, 'http')
-                                    ? $lesson->image_url
-                                    : url($lesson->image_url);
-
-                                $url->addImage($imgUrl, $lesson->title ?? 'English Lesson Preview');
                             }
 
                             $sitemap->add($url);
@@ -250,7 +242,6 @@ class SitemapController extends Controller
     {
         return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=utf-8',
-            'X-Robots-Tag' => 'noindex',
         ]);
     }
 }

@@ -95,6 +95,61 @@
     </script>
 
     @stack('scripts')
+    <script>
+        (function () {
+            var buttons = function () { return document.querySelectorAll('[data-notification-toggle]'); };
+            var supported = 'Notification' in window && 'serviceWorker' in navigator;
+
+            function labelForPermission(permission) {
+                if (!supported) return @json(__('Notifications not supported'));
+                if (permission === 'granted') return @json(__('Notifications enabled'));
+                if (permission === 'denied') return @json(__('Notifications blocked'));
+                return @json(__('Enable notifications'));
+            }
+
+            function refresh() {
+                var text = labelForPermission(supported ? Notification.permission : 'unsupported');
+                buttons().forEach(function (btn) {
+                    btn.textContent = text;
+                    btn.disabled = !supported || Notification.permission === 'denied';
+                    btn.classList.toggle('opacity-50', btn.disabled);
+                    btn.classList.toggle('cursor-not-allowed', btn.disabled);
+                });
+            }
+
+            async function enableNotifications() {
+                if (!supported) return;
+
+                var permission = await Notification.requestPermission();
+                refresh();
+
+                if (permission !== 'granted') return;
+
+                var registration = await navigator.serviceWorker.ready;
+                if (registration && registration.showNotification) {
+                    await registration.showNotification(@json(config('app.name', 'Learn English Audio')), {
+                        body: @json(__('Notifications are enabled. We will let you know about new lessons.')),
+                        icon: '/logo.png',
+                        badge: '/logo.png',
+                        tag: 'notifications-enabled'
+                    });
+                }
+            }
+
+            document.addEventListener('click', function (event) {
+                var btn = event.target.closest('[data-notification-toggle]');
+                if (!btn) return;
+                event.preventDefault();
+                enableNotifications();
+            });
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', refresh);
+            } else {
+                refresh();
+            }
+        })();
+    </script>
      @RegisterServiceWorkerScript
 </body>
 </html>
