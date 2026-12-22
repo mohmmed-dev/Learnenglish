@@ -17,13 +17,16 @@ class HomeController extends Controller
         $filterType = $request->get('type'); // 'audio', 'transcript'
 
         // Categories for the top YouTube-style chips bar
-        $categories = Category::withCount(['lessons' => fn($q) => $q->where('is_public', true)])
+        $categories = Category::query()
+            ->select(['id', 'name', 'slug'])
+            ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->orderByDesc('lessons_count')
             ->get();
 
         // Main Lessons query
-        $lessonsQuery = Lesson::where('is_public', true)
-            ->with(['category', 'playlist', 'tags']);
+        $lessonsQuery = Lesson::query()
+            ->where('is_public', true)
+            ->with(['category:id,name,slug', 'playlist', 'tags:id,name,slug']);
 
         if (!empty($selectedCategory)) {
             $lessonsQuery->whereHas('category', function ($q) use ($selectedCategory) {
@@ -37,21 +40,23 @@ class HomeController extends Controller
             $lessonsQuery->whereNotNull('body');
         }
 
-        $lessons = $lessonsQuery->latest()->take(12)->get();
+        $lessons = $lessonsQuery->latest('id')->take(12)->get();
 
         // Curated playlists for the Playlists shelf
-        $playlists = Playlist::with('category')
+        $playlists = Playlist::query()
+            ->with('category:id,name,slug')
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->whereHas('lessons', fn($q) => $q->where('is_public', true))
-            ->latest()
+            ->latest('id')
             ->take(4)
             ->get();
 
         // If no playlists with lessons yet, take latest
         if ($playlists->isEmpty()) {
-            $playlists = Playlist::with('category')
+            $playlists = Playlist::query()
+                ->with('category:id,name,slug')
                 ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
-                ->latest()
+                ->latest('id')
                 ->take(4)
                 ->get();
         }
