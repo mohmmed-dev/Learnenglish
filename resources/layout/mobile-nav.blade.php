@@ -1,4 +1,4 @@
-﻿{{--
+{{--
     Mobile Bottom Navigation
     ------------------------
     Shown on small screens only (lg:hidden). Hidden in PWA? No - footer is hidden in PWA, but bottom nav is useful in app mode.

@@ -1,4 +1,4 @@
-﻿{{--
+{{--
     Component: Video / Lesson Card
     UX: keep card content focused (title only) and make action explicit ("Start learning now").
 --}}

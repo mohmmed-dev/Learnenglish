@@ -1,4 +1,4 @@
-﻿{{--
+{{--
     Main Navbar
     -----------
     UX rules applied:

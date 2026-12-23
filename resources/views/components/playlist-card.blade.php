@@ -1,4 +1,4 @@
-﻿{{--
+{{--
     Component: Playlist Card
     - Shows playlist cover (uses first lesson image when available, as requested).
     - Keeps content minimal and action clear.
