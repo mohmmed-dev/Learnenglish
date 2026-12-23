@@ -18,7 +18,8 @@ class PlaylistController extends Controller
         $search = trim($request->get('q', ''));
         $categorySlug = $request->get('category');
 
-        $query = Playlist::with('category')
+        $query = Playlist::select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
+            ->with('category:id,name,slug')
             ->withCount(['lessons' => fn ($q) => $q->where('is_public', true)]);
 
         if (! empty($search)) {
@@ -36,7 +37,8 @@ class PlaylistController extends Controller
 
         $playlists = $query->latest()->paginate(9)->withQueryString();
 
-        $categories = Category::withCount(['playlists', 'lessons' => fn ($q) => $q->where('is_public', true)])
+        $categories = Category::select(['id', 'name', 'slug'])
+            ->withCount(['playlists', 'lessons' => fn ($q) => $q->where('is_public', true)])
             ->orderBy('name')
             ->get();
 
@@ -72,9 +74,17 @@ class PlaylistController extends Controller
         $slug = $request->route('slug') ?? $slug ?? $locale;
 
         $playlist = Playlist::where('slug', $slug)
+            ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
             ->with([
-                'category',
-                'lessons' => fn ($q) => $q->where('is_public', true)->with('tags'),
+                'category:id,name,slug',
+                'lessons' => fn ($q) => $q->where('is_public', true)
+                    ->select([
+                        'id', 'playlist_id', 'title', 'slug', 'description',
+                        'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
+                        'title_translations', 'description_translations', 'order',
+                    ])
+                    ->with('tags:id,name,slug')
+                    ->withExists('transcript'),
             ])
             ->withCount(['lessons' => fn ($q) => $q->where('is_public', true)])
             ->firstOrFail();

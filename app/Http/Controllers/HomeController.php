@@ -23,10 +23,16 @@ class HomeController extends Controller
             ->orderByDesc('lessons_count')
             ->get();
 
-        // Main Lessons query
+        // Main Lessons query (select only required columns and eager-load relations)
         $lessonsQuery = Lesson::query()
             ->where('is_public', true)
-            ->with(['category:id,name,slug', 'playlist', 'tags:id,name,slug']);
+            ->select([
+                'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
+                'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
+                'title_translations', 'description_translations', 'created_at',
+            ])
+            ->with(['category:id,name,slug', 'playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+            ->withExists('transcript');
 
         if (!empty($selectedCategory)) {
             $lessonsQuery->whereHas('category', function ($q) use ($selectedCategory) {
@@ -37,13 +43,18 @@ class HomeController extends Controller
         if ($filterType === 'audio') {
             $lessonsQuery->whereNotNull('audio_url');
         } elseif ($filterType === 'transcript') {
-            $lessonsQuery->whereNotNull('body');
+            $lessonsQuery->where(function ($q) {
+                $q->where('has_transcript', true)
+                    ->orWhereNotNull('body')
+                    ->orWhereHas('transcript');
+            });
         }
 
         $lessons = $lessonsQuery->latest('id')->take(12)->get();
 
         // Curated playlists for the Playlists shelf
         $playlists = Playlist::query()
+            ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
             ->with('category:id,name,slug')
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->whereHas('lessons', fn($q) => $q->where('is_public', true))
@@ -54,6 +65,7 @@ class HomeController extends Controller
         // If no playlists with lessons yet, take latest
         if ($playlists->isEmpty()) {
             $playlists = Playlist::query()
+                ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
                 ->with('category:id,name,slug')
                 ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
                 ->latest('id')

@@ -8,6 +8,7 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\ProviderController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\TranslationController;
 use App\Livewire\Admin\ManageCategories;
@@ -88,6 +89,13 @@ Route::prefix('{locale}')
         Route::get('/terms-of-use', [InfoController::class, 'termsOfUse'])->name('terms.of.use');
         Route::get('/contact-us', [InfoController::class, 'contactUs'])->name('contact.us');
         Route::post('/contact-us', [InfoController::class, 'handleContact'])->name('contact.submit');
+
+        // Settings
+        Route::get('/settings', [SettingsController::class, 'show'])->name('settings.show');
+        Route::middleware('auth')->group(function () {
+            Route::patch('/settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile.update');
+            Route::delete('/settings/account', [SettingsController::class, 'destroyAccount'])->name('settings.account.destroy');
+        });
 
         // Translation API
         Route::post('translate', [TranslationController::class, 'translate'])

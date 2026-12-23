@@ -23,7 +23,13 @@ class LessonController extends Controller
         $playlistSlug = $request->get('playlist');
 
         $query = Lesson::where('is_public', true)
-            ->with(['category', 'playlist', 'tags', 'transcript:id,lesson_id,lang']);
+            ->select([
+                'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
+                'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
+                'title_translations', 'description_translations', 'created_at',
+            ])
+            ->with(['category:id,name,slug', 'playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+            ->withExists('transcript');
 
         if (! empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -52,12 +58,12 @@ class LessonController extends Controller
 
         $lessons = $query->latest()->paginate(9)->withQueryString();
 
-        $categories = Category::withCount(['lessons' => fn($q) => $q->where('is_public', true)])
+        $categories = Category::select(['id', 'name', 'slug', 'description'])
+            ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->orderBy('name')
             ->get();
 
-        $tags = Tag::withCount('lessons')->orderBy('name')->get();
-        $playlists = Playlist::orderBy('name')->get();
+        $tags = Tag::select(['id', 'name', 'slug'])->withCount('lessons')->orderBy('name')->get();
 
         // SEO metadata
         $title = __('English Lessons & Videos | LearnEnglish Audio');
@@ -87,7 +93,6 @@ class LessonController extends Controller
             'lessons',
             'categories',
             'tags',
-            'playlists',
             'search',
             'categorySlug',
             'tagSlug',
@@ -105,7 +110,14 @@ class LessonController extends Controller
 
         $lesson = Lesson::where('slug', $slug)
             ->where('is_public', true)
-            ->with(['category', 'playlist', 'tags', 'transcript'])
+            ->with([
+                'category:id,name,slug',
+                'playlist:id,name,slug,title_translations',
+                'playlist.lessons' => fn ($q) => $q->where('is_public', true)
+                    ->select(['id', 'playlist_id', 'title', 'slug', 'title_translations', 'order']),
+                'tags:id,name,slug',
+                'transcript:id,lesson_id,lang,content',
+            ])
             ->firstOrFail();
 
         // Extract YouTube video ID
@@ -119,7 +131,13 @@ class LessonController extends Controller
         // Related lessons
         $relatedQuery = Lesson::where('is_public', true)
             ->where('id', '!=', $lesson->id)
-            ->with(['category', 'playlist', 'tags']);
+            ->select([
+                'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
+                'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
+                'title_translations', 'description_translations', 'created_at',
+            ])
+            ->with(['category:id,name,slug', 'playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+            ->withExists('transcript');
 
         if ($lesson->playlist_id) {
             $relatedLessons = (clone $relatedQuery)
@@ -141,6 +159,13 @@ class LessonController extends Controller
         if ($relatedLessons->isEmpty()) {
             $relatedLessons = Lesson::where('is_public', true)
                 ->where('id', '!=', $lesson->id)
+                ->select([
+                    'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
+                    'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
+                    'title_translations', 'description_translations', 'created_at',
+                ])
+                ->with(['category:id,name,slug', 'playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+                ->withExists('transcript')
                 ->latest()
                 ->take(4)
                 ->get();

@@ -14,12 +14,13 @@ class CategoryController extends Controller
      */
     public function index(Request $request)
     {
-        $categories = Category::withCount([
-            'lessons' => fn($q) => $q->where('is_public', true),
-            'playlists',
-        ])
-        ->orderByDesc('lessons_count')
-        ->get();
+        $categories = Category::select(['id', 'name', 'slug', 'description'])
+            ->withCount([
+                'lessons' => fn($q) => $q->where('is_public', true),
+                'playlists',
+            ])
+            ->orderByDesc('lessons_count')
+            ->get();
 
         $title = __('English Categories & Topics | LearnEnglish Audio');
         $description = __('Explore organized English learning topics: Everyday Conversations, Pronunciation, Business English, Listening Practice, and Idioms.');
@@ -56,13 +57,21 @@ class CategoryController extends Controller
         // Paginated lessons for this category
         $lessons = $category->lessons()
             ->where('is_public', true)
-            ->with(['playlist', 'tags'])
+            ->select([
+                'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
+                'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
+                'title_translations', 'description_translations', 'created_at',
+            ])
+            ->with(['playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+            ->withExists('transcript')
             ->latest()
             ->paginate(9)
             ->withQueryString();
 
         // Playlists for this category
         $playlists = $category->playlists()
+            ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
+            ->with('category:id,name,slug')
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->get();
 
