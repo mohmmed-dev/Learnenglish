@@ -72,7 +72,7 @@
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 space-y-10">
 
         {{-- 2. Quick Search Bar --}}
-        <div class="flex items-center justify-center">
+        {{-- <div class="flex items-center justify-center">
             <form action="{{ route('lessons.index') }}" method="GET" class="w-full max-w-2xl">
                 <div class="join w-full shadow-xs">
                     <label class="input input-bordered join-item flex-1 rounded-s-full bg-base-100 focus-within:border-primary focus-within:outline-none">
@@ -96,7 +96,7 @@
                     </button>
                 </div>
             </form>
-        </div>
+        </div> --}}
 
         {{-- 3. Main Video Grid Shelf --}}
         <section class="space-y-6" aria-labelledby="home-lessons-heading">
@@ -122,9 +122,9 @@
             </div>
 
             {{-- Responsive Lesson Cards Grid --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
                 @foreach($videosList as $video)
-                    <x-video-card :video="$video" />
+                    <div><x-video-card :video="$video" /></div>
                 @endforeach
             </div>
         </section>
@@ -153,9 +153,9 @@
                 </div>
 
                 {{-- Playlist Cards Grid --}}
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">
                     @foreach($playlistsList as $pl)
-                        <x-playlist-card :playlist="$pl" />
+                        <div><x-playlist-card :playlist="$pl" /></div>
                     @endforeach
                 </div>
             </section>

@@ -16,22 +16,22 @@ class HomeController extends Controller
         $selectedCategory = $request->get('category');
         $filterType = $request->get('type'); // 'audio', 'transcript'
 
-        // Categories for the top YouTube-style chips bar
+        // Categories for the top filter chips bar (only fields needed by UI).
         $categories = Category::query()
             ->select(['id', 'name', 'slug'])
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->orderByDesc('lessons_count')
             ->get();
 
-        // Main Lessons query (select only required columns and eager-load relations)
+        // Home lessons: random selection for discovery (20 items), with only required columns.
         $lessonsQuery = Lesson::query()
             ->where('is_public', true)
             ->select([
-                'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
+                'id', 'category_id', 'playlist_id', 'title', 'slug',
                 'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
-                'title_translations', 'description_translations', 'created_at',
+                'title_translations',
             ])
-            ->with(['category:id,name,slug', 'playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+            ->with(['category:id,name,slug', 'playlist:id,name,slug,title_translations'])
             ->withExists('transcript');
 
         if (!empty($selectedCategory)) {
@@ -45,31 +45,38 @@ class HomeController extends Controller
         } elseif ($filterType === 'transcript') {
             $lessonsQuery->where(function ($q) {
                 $q->where('has_transcript', true)
-                    ->orWhereNotNull('body')
                     ->orWhereHas('transcript');
             });
         }
 
-        $lessons = $lessonsQuery->latest('id')->take(12)->get();
+        // Random lessons for home feed (requested UX: fresh/discoverable content).
+        $lessons = $lessonsQuery->inRandomOrder()->take(20)->get();
 
-        // Curated playlists for the Playlists shelf
+        // Playlists: 10 items. Eager-load first lesson image for playlist cover (requested).
         $playlists = Playlist::query()
-            ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
-            ->with('category:id,name,slug')
+            ->select(['id', 'category_id', 'name', 'slug', 'title_translations'])
+            ->with([
+                'category:id,name,slug',
+                // First public lesson image used as playlist cover fallback/primary.
+                'lessons' => fn($q) => $q->where('is_public', true)
+                    ->select(['lessons.id', 'lessons.playlist_id', 'lessons.image_url', 'lessons.youtube_url'])
+                    ->orderBy('lessons.id')
+                    ->limit(1),
+            ])
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
             ->whereHas('lessons', fn($q) => $q->where('is_public', true))
-            ->latest('id')
-            ->take(4)
+            ->inRandomOrder()
+            ->take(10)
             ->get();
 
-        // If no playlists with lessons yet, take latest
+        // Fallback if no playlists with public lessons exist.
         if ($playlists->isEmpty()) {
             $playlists = Playlist::query()
-                ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
-                ->with('category:id,name,slug')
+                ->select(['id', 'category_id', 'name', 'slug', 'title_translations'])
+                ->with(['category:id,name,slug'])
                 ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
                 ->latest('id')
-                ->take(4)
+                ->take(10)
                 ->get();
         }
 

@@ -80,9 +80,9 @@
 
         {{-- Playlists Grid --}}
         @if($playlists->isNotEmpty())
-            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 w-full">
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 w-full">
                 @foreach ($playlists as $playlist)
-                    <x-playlist-card :playlist="$playlist" />
+                    <div><x-playlist-card :playlist="$playlist" /></div>
                 @endforeach
             </div>
 

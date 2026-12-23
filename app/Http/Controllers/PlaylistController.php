@@ -19,7 +19,14 @@ class PlaylistController extends Controller
         $categorySlug = $request->get('category');
 
         $query = Playlist::select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
-            ->with('category:id,name,slug')
+            ->with([
+                'category:id,name,slug',
+                // First lesson image is used as playlist cover in UI.
+                'lessons' => fn ($q) => $q->where('is_public', true)
+                    ->select(['lessons.id', 'lessons.playlist_id', 'lessons.image_url', 'lessons.youtube_url'])
+                    ->orderBy('lessons.id')
+                    ->limit(1),
+            ])
             ->withCount(['lessons' => fn ($q) => $q->where('is_public', true)]);
 
         if (! empty($search)) {

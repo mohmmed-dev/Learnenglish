@@ -105,9 +105,9 @@
 
         {{-- Lessons Grid --}}
         @if($lessons->isNotEmpty())
-            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 @foreach ($lessons as $lesson)
-                    <x-video-card :video="$lesson" />
+                    <div><x-video-card :video="$lesson" /></div>
                 @endforeach
             </div>
 
