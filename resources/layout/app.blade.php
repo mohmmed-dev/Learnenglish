@@ -10,6 +10,17 @@
     <link rel="apple-touch-icon" type="image/svg+xml" href="{{ asset('logo.svg') }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
+     <!-- iOS Splash Screens: Modern iPhones -->
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="{{ asset('splash_screens/iPhone_18_Pro_Max__iPhone_17_Pro_Max__iPhone_16_Pro_Max_portrait.png') }}">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="{{ asset('splash_screens/iPhone_18_Pro__iPhone_17_Pro__iPhone_17__iPhone_16_Pro_portrait.png') }}">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="{{ asset('splash_screens/iPhone_16_Plus__iPhone_15_Pro_Max__iPhone_15_Plus__iPhone_14_Pro_Max_portrait.png') }}">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="{{ asset('splash_screens/iPhone_16__iPhone_15_Pro__iPhone_15__iPhone_14_Pro_portrait.png') }}">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="{{ asset('splash_screens/iPhone_17e__iPhone_16e__iPhone_14__iPhone_13_Pro__iPhone_13__iPhone_12_Pro__iPhone_12_portrait.png') }}">
+
+    <!-- iOS Splash Screens: Key iPads -->
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="{{ asset('splash_screens/13__iPad_Pro_M4_portrait.png') }}">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="{{ asset('splash_screens/11__iPad_Pro_M4_portrait.png') }}">
+    <link rel="apple-touch-startup-image" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="{{ asset('splash_screens/10.9__iPad_Air_portrait.png') }}">
 
     @if(isset($seoData))
         {!! seo($seoData) !!}
@@ -142,28 +153,28 @@
 </head>
 <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased selection:bg-[#155EEF] selection:text-white transition-colors duration-300 has-mobile-nav" style="font-family:'PT Sans',ui-sans-serif,system-ui,-apple-system,sans-serif;">
     {{-- Global loading indicator (controlled by resources/js/app.js) --}}
-    <div id="app-loading-bar" aria-hidden="true"></div>
+    {{-- <div id="app-loading-bar" aria-hidden="true"></div> --}}
 
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-[#155EEF] focus:px-4 focus:py-2 focus:text-white">
-        {{ __('Skip to content') }}
-    </a>
 
     {{-- Network status banner: below the navbar so it can never cover it --}}
     <div id="network-status" class="hidden fixed inset-x-0 z-[9998] px-4 pt-2 top-[var(--navbar-offset)]" style="top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));">
         <div id="network-status-inner" class="mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg backdrop-blur text-center"></div>
     </div>
+    <div class="min-h-screen bg-base-100 pb-20 md:pb-0">
+        @include('layout.navber')
 
-    @include('layout.navber')
+        <main id="main" class="flex-grow">
+            {{ $slot ?? '' }}
+            @yield('content')
+        </main>
 
-    <main id="main" class="flex-grow">
-        {{ $slot ?? '' }}
-        @yield('content')
-    </main>
+        {{-- Footer hidden in PWA standalone mode only (scoped to footer; navbar is never hidden) --}}
+        <footer data-hide-in-pwa>
+            @include('layout.footer')
+        </footer>
+    </div>
 
-    {{-- Footer hidden in PWA standalone mode only (scoped to footer; navbar is never hidden) --}}
-    <footer data-hide-in-pwa>
-        @include('layout.footer')
-    </footer>
+
 
     {{-- Mobile bottom navigation (small screens only) --}}
     @include('layout.mobile-nav')
