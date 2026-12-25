@@ -6,6 +6,8 @@
 @props([
     'playlist',
     'channelUrl' => null,
+    // Full-bleed on small screens (YouTube-style), rounded card on sm+.
+    'flush' => false,
 ])
 
 @php
@@ -27,7 +29,7 @@
 
 <a
     href="{{ $playlistUrl }}"
-    class="card group block overflow-hidden rounded-3xl border border-base-300 bg-base-100 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/35 hover:shadow-xl"
+    class="card group block overflow-hidden bg-base-100 transition-all duration-300 {{ $flush ? 'rounded-none border-0 shadow-none sm:rounded-3xl sm:border sm:border-base-300 sm:shadow-sm' : 'rounded-3xl border border-base-300 shadow-sm' }} hover:border-primary/35 hover:shadow-xl"
     aria-label="{{ __('Open playlist') }}: {{ $title }}"
 >
     {{-- Cover image (first lesson in playlist) --}}
@@ -59,7 +61,7 @@
         </div>
     </figure>
 
-    <div class="card-body p-4 sm:p-5">
+    <div class="card-body {{ $flush ? 'px-3 pb-5 pt-3 sm:p-5' : 'p-4 sm:p-5' }}">
         <h3 class="text-base sm:text-lg font-bold leading-snug text-base-content group-hover:text-primary transition-colors line-clamp-2">
             {{ $title }}
         </h3>

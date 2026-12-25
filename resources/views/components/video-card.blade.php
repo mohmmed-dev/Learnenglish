@@ -5,6 +5,8 @@
 @props([
     'video',
     'channelUrl' => null,
+    // Full-bleed on small screens (YouTube-style), rounded card on sm+.
+    'flush' => false,
 ])
 
 @php
@@ -33,7 +35,7 @@
 
 <a
     href="{{ $lessonUrl }}"
-    class="card group block h-full overflow-hidden rounded-3xl border border-base-300 bg-base-100 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl"
+    class="card group block h-full overflow-hidden bg-base-100 transition-all duration-300 {{ $flush ? 'rounded-none border-0 shadow-none sm:rounded-3xl sm:border sm:border-base-300 sm:shadow-sm' : 'rounded-3xl border border-base-300 shadow-sm' }} hover:border-primary/40 hover:shadow-xl"
     aria-label="{{ __('Start learning') }}: {{ $title }}"
 >
     {{-- Thumbnail --}}
@@ -73,7 +75,7 @@
     </figure>
 
     {{-- Body: title only + clear CTA (requested) --}}
-    <div class="card-body p-4 sm:p-5 gap-3">
+    <div class="card-body {{ $flush ? 'px-3 pb-5 pt-3 sm:p-5' : 'p-4 sm:p-5' }} gap-3">
         <h3 class="text-base sm:text-lg font-bold leading-snug text-base-content transition-colors group-hover:text-primary line-clamp-2">
             {{ $title }}
         </h3>

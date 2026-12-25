@@ -89,35 +89,83 @@ const App = {
   },
 
   /* ------------------------------------------
-   * Global loading indicator
+   * Global loading indicator + instant navigation feedback
+   * Starts on pointerdown/click so mobile taps never feel ignored.
    * ------------------------------------------ */
   initLoadingBar() {
     const bar = document.getElementById('app-loading-bar');
-    if (!bar) return;
-
     let timer;
+
     const start = () => {
+      if (!bar) return;
       clearTimeout(timer);
-      bar.style.width = '18%';
+      bar.style.width = '35%';
       bar.classList.add('active');
-      requestAnimationFrame(() => { bar.style.width = '72%'; });
+      requestAnimationFrame(() => { bar.style.width = '82%'; });
     };
     const done = () => {
+      if (!bar) return;
       bar.style.width = '100%';
       timer = setTimeout(() => {
         bar.classList.remove('active');
         bar.style.width = '0';
-      }, 220);
+      }, 140);
     };
 
-    // Normal browser navigations
-    window.addEventListener('beforeunload', start);
-    window.addEventListener('pageshow', done);
+    // Expose for other scripts / inline handlers.
+    window.startAppLoading = start;
+    window.finishAppLoading = done;
 
-    // Form submissions (except new-tab forms)
-    document.addEventListener('submit', (e) => {
-      if (e.target && e.target.target === '_blank') return;
+    // Instant press feedback on nav items (fires on touch down, before click).
+    const clearPressed = () => {
+      document.querySelectorAll('.nav-tap-active').forEach((el) => el.classList.remove('nav-tap-active'));
+    };
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target.closest('.nav-tap');
+      if (!target) return;
+      target.classList.add('nav-tap-active');
       start();
+    }, true);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => {
+      document.addEventListener(type, clearPressed, true);
+    });
+
+    // Same-origin link navigations: start immediately on click.
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest('a[href]');
+      if (!link) return;
+      if (link.target === '_blank' || link.hasAttribute('download')) return;
+      const href = link.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+      try {
+        const url = new URL(href, window.location.href);
+        if (url.origin !== window.location.origin) return;
+        if (url.href === window.location.href) return;
+      } catch (_) {
+        return;
+      }
+      start();
+    }, true);
+
+    // Normal browser navigations / bfcache restore
+    window.addEventListener('beforeunload', start);
+    window.addEventListener('pageshow', () => {
+      clearPressed();
+      done();
+    });
+
+    // Form submissions (except new-tab forms) + loading text on submit buttons
+    document.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (!form || form.target === '_blank') return;
+      start();
+      form.querySelectorAll('button[type="submit"][data-loading-text]').forEach((btn) => {
+        if (btn.dataset.originalLabel === undefined) {
+          btn.dataset.originalLabel = btn.textContent.trim();
+        }
+        btn.textContent = btn.getAttribute('data-loading-text');
+        btn.disabled = true;
+      });
     }, true);
 
     // Livewire request/navigation hooks
@@ -134,6 +182,29 @@ const App = {
         fail(() => done());
       });
     });
+  },
+
+  /* ------------------------------------------
+   * Back button fallback
+   * In PWA standalone there is no browser back bar; if no in-app history
+   * exists, send the user home instead of an external referrer or a loop.
+   * ------------------------------------------ */
+  initBackButton() {
+    document.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-back-button]');
+      if (!btn) return;
+      const fallback = btn.getAttribute('data-back-fallback') || '/';
+      let sameOriginReferrer = false;
+      try {
+        sameOriginReferrer = Boolean(document.referrer && new URL(document.referrer).origin === window.location.origin);
+      } catch (_) {
+        sameOriginReferrer = false;
+      }
+      if (!sameOriginReferrer || window.history.length <= 1) {
+        event.preventDefault();
+        window.location.href = fallback;
+      }
+    }, true);
   },
 
   /* ------------------------------------------
@@ -215,6 +286,7 @@ const App = {
     this.initPwaMode();
     this.initTheme();
     this.initLoadingBar();
+    this.initBackButton();
     this.initNetworkStatus();
     this.initNotifications();
   }

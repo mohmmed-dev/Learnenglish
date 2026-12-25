@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-theme="light">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-theme="light" data-page="{{ request()->routeIs('home') ? 'home' : 'sub' }}">
 <head>
     @PwaHead
     <meta charset="utf-8">
@@ -62,7 +62,7 @@
             [data-hide-in-pwa] { display: none !important; }
         }
         .is-pwa [data-hide-in-pwa] { display: none !important; }
-        /* Global loading bar */
+        /* Global loading bar: instant feedback on tap/navigation */
         #app-loading-bar {
             position: fixed;
             top: 0;
@@ -72,15 +72,41 @@
             background: linear-gradient(90deg, #155EEF, #60a5fa);
             z-index: 9999;
             opacity: 0;
-            transition: width .25s ease, opacity .2s ease;
+            transition: width .12s ease-out, opacity .12s ease-out;
             box-shadow: 0 0 10px rgba(21,94,239,.45);
         }
         #app-loading-bar.active { opacity: 1; }
         .font-display { font-family: 'PT Serif Caption', Georgia, serif; }
         .font-mono-ui { font-family: 'Source Code Pro', ui-monospace, SFMono-Regular, monospace; }
+        /* Fast page entrance animation (perceived as smooth, not slow) */
+        @keyframes pageEnter {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        #main { animation: pageEnter .18s ease-out both; }
+        /* Instant tap feedback for nav links / back button (mobile UX) */
+        .nav-tap {
+            transition: transform .09s ease-out, opacity .09s ease-out, background-color .09s ease-out;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        .nav-tap-active {
+            transform: scale(.9);
+            opacity: .65;
+            background-color: rgba(21, 94, 239, .14) !important;
+        }
+        /* Flip the back arrow in RTL layouts */
+        [dir="rtl"] .back-arrow { transform: scaleX(-1); }
+        /* In PWA standalone mode, the in-app back button replaces the brand at the top on sub-pages */
+        .is-pwa[data-page="sub"] [data-brand-icon] { display: none !important; }
+        .is-pwa[data-page="sub"] [data-back-button] { display: inline-flex !important; }
         /* Mobile bottom nav spacing */
         @media (max-width: 1023px) {
             .has-mobile-nav main { padding-bottom: 5.5rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #main { animation: none; }
+            .nav-tap { transition: none; }
         }
     </style>
 
@@ -96,16 +122,16 @@
 </head>
 <body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased selection:bg-[#155EEF] selection:text-white transition-colors duration-300 has-mobile-nav" style="font-family:'PT Sans',ui-sans-serif,system-ui,-apple-system,sans-serif;">
     {{-- Global loading indicator (controlled by resources/js/app.js) --}}
-    {{-- <div id="app-loading-bar" aria-hidden="true"></div> --}}
+    <div id="app-loading-bar" aria-hidden="true"></div>
 
-    {{-- <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-[#155EEF] focus:px-4 focus:py-2 focus:text-white">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-[#155EEF] focus:px-4 focus:py-2 focus:text-white">
         {{ __('Skip to content') }}
-    </a> --}}
+    </a>
 
     {{-- Network status banner (controlled by resources/js/app.js) --}}
-    {{-- <div id="network-status" class="hidden fixed inset-x-0 top-0 z-[9998] px-4 pt-[calc(env(safe-area-inset-top)+.5rem)]">
+    <div id="network-status" class="hidden fixed inset-x-0 top-0 z-[9998] px-4 pt-[calc(env(safe-area-inset-top)+.5rem)]">
         <div id="network-status-inner" class="mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg backdrop-blur text-center"></div>
-    </div> --}}
+    </div>
 
     @include('layout.navber')
 

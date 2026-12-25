@@ -56,7 +56,8 @@ class LessonController extends Controller
             });
         }
 
-        $lessons = $query->latest()->paginate(9)->withQueryString();
+        // No pagination: show a fresh random set of 25 lessons on every load/filter/search.
+        $lessons = $query->inRandomOrder()->take(25)->get();
 
         $categories = Category::select(['id', 'name', 'slug', 'description'])
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
@@ -113,12 +114,27 @@ class LessonController extends Controller
             ->with([
                 'category:id,name,slug',
                 'playlist:id,name,slug,title_translations',
+                // Load playlist lessons for prev/next navigation and playlist queue.
                 'playlist.lessons' => fn ($q) => $q->where('is_public', true)
-                    ->select(['id', 'playlist_id', 'title', 'slug', 'title_translations', 'order']),
+                    ->select(['id', 'playlist_id', 'title', 'slug', 'title_translations', 'order', 'image_url'])
+                    ->orderBy('order')
+                    ->orderBy('id'),
                 'tags:id,name,slug',
                 'transcript:id,lesson_id,lang,content',
             ])
             ->firstOrFail();
+
+        // Prev/next lesson navigation (playlist context first, then global fallback).
+        $previousLesson = null;
+        $nextLesson = null;
+        if ($lesson->playlist && $lesson->playlist->lessons->isNotEmpty()) {
+            $playlistLessons = $lesson->playlist->lessons->values();
+            $currentIndex = $playlistLessons->search(fn ($item) => $item->id === $lesson->id);
+            if ($currentIndex !== false) {
+                $previousLesson = $currentIndex > 0 ? $playlistLessons[$currentIndex - 1] : null;
+                $nextLesson = $currentIndex < ($playlistLessons->count() - 1) ? $playlistLessons[$currentIndex + 1] : null;
+            }
+        }
 
         // Extract YouTube video ID
         $youtubeId = null;
@@ -215,6 +231,8 @@ class LessonController extends Controller
             'youtubeId',
             'transcriptLines',
             'relatedLessons',
+            'previousLesson',
+            'nextLesson',
             'seoData'
         ));
     }

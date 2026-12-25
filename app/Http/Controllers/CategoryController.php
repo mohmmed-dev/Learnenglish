@@ -20,6 +20,7 @@ class CategoryController extends Controller
                 'playlists',
             ])
             ->orderByDesc('lessons_count')
+            ->take(25)
             ->get();
 
         $title = __('English Categories & Topics | LearnEnglish Audio');
@@ -43,7 +44,7 @@ class CategoryController extends Controller
     /**
      * Display the specified category.
      */
-    public function show(Request $request, string $locale = null, string $slug = null)
+    public function show(Request $request, ?string $locale = null, ?string $slug = null)
     {
         $slug = $request->route('slug') ?? $slug ?? $locale;
 
@@ -54,25 +55,33 @@ class CategoryController extends Controller
             ])
             ->firstOrFail();
 
-        // Paginated lessons for this category
+        // No pagination: 25 random lessons per request (consistent with other pages).
         $lessons = $category->lessons()
             ->where('is_public', true)
             ->select([
                 'id', 'category_id', 'playlist_id', 'title', 'slug', 'description',
                 'image_url', 'youtube_url', 'audio_url', 'time', 'has_transcript',
-                'title_translations', 'description_translations', 'created_at',
+                'title_translations', 'description_translations',
             ])
-            ->with(['playlist:id,name,slug,title_translations', 'tags:id,name,slug'])
+            ->with(['playlist:id,name,slug,title_translations'])
             ->withExists('transcript')
-            ->latest()
-            ->paginate(9)
-            ->withQueryString();
+            ->inRandomOrder()
+            ->take(25)
+            ->get();
 
-        // Playlists for this category
+        // Only 8 random playlists, using first lesson image as cover in UI.
         $playlists = $category->playlists()
             ->select(['id', 'category_id', 'name', 'slug', 'description', 'title_translations', 'description_translations'])
-            ->with('category:id,name,slug')
+            ->with([
+                'category:id,name,slug',
+                'lessons' => fn($q) => $q->where('is_public', true)
+                    ->select(['lessons.id', 'lessons.playlist_id', 'lessons.image_url', 'lessons.youtube_url'])
+                    ->orderBy('lessons.id')
+                    ->limit(1),
+            ])
             ->withCount(['lessons' => fn($q) => $q->where('is_public', true)])
+            ->inRandomOrder()
+            ->take(8)
             ->get();
 
         $seoTitle = $category->name . ' - ' . __('Category') . ' | LearnEnglish Audio';

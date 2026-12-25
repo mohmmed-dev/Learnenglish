@@ -74,12 +74,17 @@
         });
     });
 
-    const autoScrollCheckbox = document.getElementById('autoscroll-toggle');
-    if (autoScrollCheckbox) {
-        autoScrollCheckbox.addEventListener('change', (e) => {
+    // Auto-follow toggles (desktop + mobile). Keep both in sync.
+    const autoScrollCheckboxes = [
+        document.getElementById('autoscroll-toggle'),
+        document.getElementById('autoscroll-toggle-mobile')
+    ].filter(Boolean);
+    autoScrollCheckboxes.forEach((checkbox) => {
+        checkbox.addEventListener('change', (e) => {
             autoScrollEnabled = e.target.checked;
+            autoScrollCheckboxes.forEach((other) => { other.checked = autoScrollEnabled; });
         });
-    }
+    });
 
     function onTimeUpdate(currentTime) {
         if (transcriptItems.length === 0) return;
@@ -129,8 +134,15 @@
             timeEl.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
         }
 
+        // Scroll only the transcript container (not the whole page) for better UX.
         if (autoScrollEnabled) {
-            currentItem.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const container = document.getElementById('transcript-scroll-area');
+            if (container) {
+                const targetTop = currentItem.element.offsetTop - (container.clientHeight / 2) + (currentItem.element.clientHeight / 2);
+                container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+            } else {
+                currentItem.element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         }
     }
 
