@@ -94,6 +94,8 @@ const App = {
         navbar.style.visibility = '';
         navbar.style.transform = '';
         navbar.style.opacity = '';
+        navbar.style.top = '';
+        navbar.style.paddingTop = '';
       }
     };
     sync();

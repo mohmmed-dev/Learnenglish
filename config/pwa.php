@@ -24,6 +24,7 @@ return [
         'short_name' => 'Learn English',
         'background_color' => '#6777ef',
         'display' => 'standalone',
+        "orientation" => "portrait",
         'description' => 'Learn English Audio',
         'theme_color' => '#6777ef',
         'start_url' => '/',

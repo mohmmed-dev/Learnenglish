@@ -19,7 +19,7 @@
         : $homeUrl;
 @endphp
 
-<header class="w-full navbar  backdrop-blur-xl sticky justify-between shadow-sm inset-x-0 top-0 z-50 border-b border-base-200/80 bg-base-100 transition-colors duration-300 dark:border-base-content/10">
+<header class="app-navbar fixed inset-x-0 top-0 z-50 border-b border-base-200/80 bg-base-100 transition-colors duration-300 dark:border-base-content/10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="navbar min-h-[4.25rem] justify-between items-center p-0 gap-3">
 
