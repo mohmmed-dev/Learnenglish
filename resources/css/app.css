@@ -28,6 +28,11 @@
   --pc: 0 0% 100%;
   --color-primary: #0066E6;
   --color-primary-content: #ffffff;
+  /* Single source of truth for top navbar height + iOS PWA safe area.
+     env() is 0px in a normal browser and 44-59px on notched iOS standalone. */
+  --navbar-height: 4.25rem;
+  --navbar-safe-top: env(safe-area-inset-top, 0px);
+  --navbar-offset: calc(var(--navbar-height) + var(--navbar-safe-top));
 }
 
 [data-theme="dark"] {

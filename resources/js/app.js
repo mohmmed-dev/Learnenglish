@@ -76,14 +76,26 @@ const App = {
 
   /* ------------------------------------------
    * PWA standalone mode
-   * Used to hide footer / adjust UI in installed app mode.
+   * Only toggles `.is-pwa` for footer hiding + in-app back button.
+   * Never hides, translates, or scrolls the top navbar (no scrollY listeners).
+   * Safe-area padding on the navbar is handled purely by CSS env().
    * ------------------------------------------ */
   isStandalone() {
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   },
 
   initPwaMode() {
-    const sync = () => document.documentElement.classList.toggle('is-pwa', this.isStandalone());
+    const sync = () => {
+      document.documentElement.classList.toggle('is-pwa', this.isStandalone());
+      const navbar = document.querySelector('.app-navbar');
+      if (navbar) {
+        // Defensive: guarantee the navbar is always visible in every display mode.
+        navbar.style.display = '';
+        navbar.style.visibility = '';
+        navbar.style.transform = '';
+        navbar.style.opacity = '';
+      }
+    };
     sync();
     window.matchMedia('(display-mode: standalone)').addEventListener?.('change', sync);
   },

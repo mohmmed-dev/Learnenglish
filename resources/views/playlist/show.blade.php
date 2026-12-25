@@ -58,7 +58,7 @@
 
         {{-- Sticky lesson filter: choose starting lesson and how many lessons (max 50) --}}
         @if($totalLessons > 0)
-            <div class="sticky top-[4.25rem] z-30 mt-4 sm:mt-6 border-y border-base-200 bg-base-100/95 backdrop-blur-xl px-4 sm:px-0 sm:rounded-2xl sm:border sm:py-3">
+            <div class="sticky top-[var(--navbar-offset)] z-30 mt-4 sm:mt-6 border-y border-base-200 bg-base-100 px-4 sm:px-0 sm:rounded-2xl sm:border sm:py-3" style="top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));">
                 <form action="{{ route('playlists.show', $playlist->slug) }}" method="GET" class="flex flex-wrap items-center justify-between gap-2.5 py-2.5 sm:py-0">
                     <h2 class="font-display text-lg sm:text-xl font-normal text-base-content">{{ __('Playlist Lessons') }}</h2>
 

@@ -57,15 +57,34 @@
 
     <style>
         [x-cloak] { display: none !important; }
-        /* Hide footer when app is installed as PWA (standalone) */
+        /* PWA standalone: hide ONLY the footer, never the top navbar. */
         @media (display-mode: standalone) {
-            [data-hide-in-pwa] { display: none !important; }
+            footer[data-hide-in-pwa] { display: none !important; }
         }
-        .is-pwa [data-hide-in-pwa] { display: none !important; }
-        /* Global loading bar: instant feedback on tap/navigation */
-        #app-loading-bar {
+        .is-pwa footer[data-hide-in-pwa] { display: none !important; }
+        /* Fixed top navbar: immune to WebKit sticky/backdrop-filter bugs in standalone.
+           padding-top pushes the bar below the iOS status bar / notch (safe area). */
+        .app-navbar {
             position: fixed;
             top: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            padding-top: var(--navbar-safe-top, env(safe-area-inset-top, 0px));
+            overflow: visible;
+            transform: none;
+            contain: none;
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+        }
+        /* Reserve the real navbar height (including safe area) so content is never covered. */
+        #main {
+            padding-top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));
+        }
+        /* Global loading bar: visible just under the iOS status bar, above the navbar */
+        #app-loading-bar {
+            position: fixed;
+            top: var(--navbar-safe-top, env(safe-area-inset-top, 0px));
             left: 0;
             width: 0;
             height: 3px;
@@ -74,14 +93,15 @@
             opacity: 0;
             transition: width .12s ease-out, opacity .12s ease-out;
             box-shadow: 0 0 10px rgba(21,94,239,.45);
+            pointer-events: none;
         }
         #app-loading-bar.active { opacity: 1; }
         .font-display { font-family: 'PT Serif Caption', Georgia, serif; }
         .font-mono-ui { font-family: 'Source Code Pro', ui-monospace, SFMono-Regular, monospace; }
-        /* Fast page entrance animation (perceived as smooth, not slow) */
+        /* Fast opacity-only page entrance: no transform on #main (WebKit sticky/compositing safe) */
         @keyframes pageEnter {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
         #main { animation: pageEnter .18s ease-out both; }
         /* Instant tap feedback for nav links / back button (mobile UX) */
@@ -128,8 +148,8 @@
         {{ __('Skip to content') }}
     </a>
 
-    {{-- Network status banner (controlled by resources/js/app.js) --}}
-    <div id="network-status" class="hidden fixed inset-x-0 top-0 z-[9998] px-4 pt-[calc(env(safe-area-inset-top)+.5rem)]">
+    {{-- Network status banner: below the navbar so it can never cover it --}}
+    <div id="network-status" class="hidden fixed inset-x-0 z-[9998] px-4 pt-2 top-[var(--navbar-offset)]" style="top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));">
         <div id="network-status-inner" class="mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg backdrop-blur text-center"></div>
     </div>
 
@@ -140,10 +160,10 @@
         @yield('content')
     </main>
 
-    {{-- Footer hidden in PWA standalone mode (see CSS + JS .is-pwa) --}}
-    <div data-hide-in-pwa>
+    {{-- Footer hidden in PWA standalone mode only (scoped to footer; navbar is never hidden) --}}
+    <footer data-hide-in-pwa>
         @include('layout.footer')
-    </div>
+    </footer>
 
     {{-- Mobile bottom navigation (small screens only) --}}
     @include('layout.mobile-nav')
