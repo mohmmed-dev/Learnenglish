@@ -1,12 +1,17 @@
 ﻿"use strict";
 
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v4";
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const PAGE_CACHE = `pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline";
 
 const PRECACHE_URLS = [
     OFFLINE_URL,
+    "/install",
+    "/en/install",
+    "/ar/install",
+    "/es/install",
+    "/pt/install",
     "/manifest.json",
     "/logo.png",
     "/favicon.svg",

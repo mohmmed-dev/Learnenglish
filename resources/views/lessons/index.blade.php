@@ -11,8 +11,8 @@
 <div class="pb-10 sm:pb-14">
     <div class="mx-auto max-w-[1600px] px-0 sm:px-6 lg:px-8">
 
-        {{-- Compact sticky search & filter bar (full-bleed on mobile) --}}
-        <div class="sticky top-[var(--navbar-offset)] z-30 border-b border-base-200 bg-base-100 sm:mt-6 sm:rounded-3xl sm:border sm:border-base-300 sm:p-4 sm:shadow-sm" style="top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));">
+        {{-- Compact static search & filter bar in normal flow (full-bleed on mobile) --}}
+        <div class="relative z-30 border-b border-base-200 bg-base-100 sm:mt-6 sm:rounded-3xl sm:border sm:border-base-300 sm:p-4 sm:shadow-sm">
             <form action="{{ route('lessons.index') }}" method="GET" class="p-3 sm:p-0 space-y-2.5">
                 {{-- Search row --}}
                 <div class="flex gap-2">

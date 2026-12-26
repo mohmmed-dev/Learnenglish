@@ -46,7 +46,7 @@
 
 <div class="min-h-screen pb-16">
     {{-- 1. Sticky Filter Bar: categories + CEFR levels + formats + tags --}}
-    <div class="sticky top-[var(--navbar-offset)] z-40 border-b border-base-200 bg-base-100 transition-colors duration-300" style="top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));">
+    <div class="relative z-40 border-b border-base-200 bg-base-100 transition-colors duration-300">
         <div class="mx-auto max-w-[1600px] px-0 sm:px-6 lg:px-8 py-2.5 sm:py-3 space-y-2">
 
             {{-- Row 1: Categories + Audio/Transcript formats --}}

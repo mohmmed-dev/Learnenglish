@@ -104,7 +104,7 @@
         {{-- Main content --}}
         <div class="flex flex-1 flex-col w-full">
             {{-- Top bar --}}
-            <header class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur-lg dark:border-slate-800 dark:bg-slate-900/80 lg:px-8">
+            <header class="relative z-30 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur-lg dark:border-slate-800 dark:bg-slate-900/80 lg:px-8">
                 <button @click="sidebarOpen = !sidebarOpen"
                     class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

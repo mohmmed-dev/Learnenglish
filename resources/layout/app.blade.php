@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-theme="light" data-page="{{ request()->routeIs('home') ? 'home' : 'sub' }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-theme="light">
 <head>
     @PwaHead
     <meta charset="utf-8">
@@ -78,9 +78,11 @@
             --navbar-safe-top: env(safe-area-inset-top, 0px);
             --navbar-offset: calc(var(--navbar-height) + var(--navbar-safe-top));
         }
-        /* PWA standalone: hide ONLY the footer, never the top navbar. */
+        /* PWA standalone: hide ONLY the footer and the "Install App" CTA (already installed),
+           never the top navbar itself. */
         @media (display-mode: standalone) {
-            footer[data-hide-in-pwa] { display: none !important; }
+            footer[data-hide-in-pwa],
+            [data-install-app-cta] { display: none !important; }
             /* Hard guard for iOS WebKit standalone: navbar can never be hidden or shifted away. */
             .app-navbar {
                 display: block !important;
@@ -89,27 +91,22 @@
                 transform: none !important;
             }
         }
-        .is-pwa footer[data-hide-in-pwa] { display: none !important; }
-        /* Fixed top navbar: immune to WebKit sticky/backdrop-filter bugs in standalone.
-           Positioning the bar itself at env(safe-area-inset-top) keeps it below the iOS
-           status bar / notch even on already-installed PWAs with a cached translucent bar. */
+        .is-pwa footer[data-hide-in-pwa],
+        .is-pwa [data-install-app-cta] { display: none !important; }
+        /* Top navbar in normal document flow (relative, never fixed/sticky):
+           immune to WebKit fixed/sticky + safe-area bugs on iOS PWA standalone.
+           padding-top keeps its content below the iOS status bar / notch when needed. */
         .app-navbar {
-            position: fixed;
-            top: var(--navbar-safe-top, env(safe-area-inset-top, 0px));
-            left: 0;
-            right: 0;
+            position: relative !important;
             z-index: 50;
-            padding-top: 0;
+            padding-top: var(--navbar-safe-top, env(safe-area-inset-top, 0px));
             overflow: visible;
             transform: none;
             contain: none;
             -webkit-backdrop-filter: none;
             backdrop-filter: none;
         }
-        /* Reserve the real navbar height (including safe area) so content is never covered. */
-        #main {
-            padding-top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));
-        }
+        /* No top padding needed on #main: the relative navbar takes its own space. */
         /* Global loading bar: visible just under the iOS status bar, above the navbar */
         #app-loading-bar {
             position: fixed;
@@ -146,9 +143,8 @@
         }
         /* Flip the back arrow in RTL layouts */
         [dir="rtl"] .back-arrow { transform: scaleX(-1); }
-        /* In PWA standalone mode, the in-app back button replaces the brand at the top on sub-pages */
-        .is-pwa[data-page="sub"] [data-brand-icon] { display: none !important; }
-        .is-pwa[data-page="sub"] [data-back-button] { display: inline-flex !important; }
+        /* Logo visibility is controlled in Blade (logo everywhere, back only on lesson/playlist);
+           no PWA/display-mode rule hides the brand or the navbar. */
         /* Mobile bottom nav spacing */
         @media (max-width: 1023px) {
             .has-mobile-nav main { padding-bottom: 5.5rem; }

@@ -173,7 +173,7 @@
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm" x-transition @click.self="$wire.set('showModal', false)">
             <div class="relative my-8 w-full max-w-4xl rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
                 {{-- Modal Header --}}
-                <div class="sticky top-0 z-10 flex items-center justify-between rounded-t-2xl border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur-lg dark:border-slate-700 dark:bg-slate-900/95">
+                <div class="relative z-10 flex items-center justify-between rounded-t-2xl border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur-lg dark:border-slate-700 dark:bg-slate-900/95">
                     <h3 class="text-lg font-bold text-slate-900 dark:text-white">
                         {{ $editingId ? 'Edit Lesson' : 'New Lesson' }}
                     </h3>

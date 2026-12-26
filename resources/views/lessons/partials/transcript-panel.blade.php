@@ -3,8 +3,8 @@
     - Scrolls inside its own container (JS scrolls #transcript-scroll-area only).
     - Compact/small text for reading comfort on mobile.
 --}}
-{{-- Full-bleed on mobile, sticky rounded card beside player on desktop --}}
-<div class="lg:sticky lg:top-24">
+{{-- Full-bleed on mobile, static rounded card beside player on desktop --}}
+<div class="relative">
     <div class="border-t border-base-200 bg-base-100 overflow-hidden lg:rounded-3xl lg:border lg:border-base-300 lg:shadow-sm">
         {{-- Panel header --}}
         <div class="flex items-center justify-between gap-3 border-b border-base-200 px-4 sm:px-5 py-3 bg-base-100/90">

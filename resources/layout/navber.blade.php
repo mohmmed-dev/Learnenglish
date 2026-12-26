@@ -3,15 +3,16 @@
     -----------
     UX rules applied:
     - Desktop: brand + full navigation links visible (recognition over recall).
-    - Mobile / PWA sub-pages: brand icon is replaced by an in-app Back button
-      (visible at the top in PWA standalone where there is no browser back bar).
+    - Site logo is shown on every page by default.
+    - Back button replaces the logo ONLY on lesson / playlist detail pages
+      (where learners need to go back in PWA standalone).
     - Guest: prominent Sign in CTA + search + settings.
     - Logged in: profile avatar opens menu (settings inside menu, not duplicated in top bar).
     - All nav controls use `nav-tap` + `data-nav-link` for instant press feedback.
 --}}
 @php
-    $isHomePage = request()->routeIs('home');
     $homeUrl = route('home');
+    $showBackButton = request()->routeIs('lessons.show', 'lesson.show', 'playlists.show', 'playlist.show');
     $previousUrl = url()->previous();
     // Only allow same-site previous URL to avoid external redirects or self-loops.
     $backUrl = (!empty($previousUrl) && str_starts_with($previousUrl, url('/')) && $previousUrl !== url()->current())
@@ -19,35 +20,19 @@
         : $homeUrl;
 @endphp
 
-<header class="app-navbar fixed inset-x-0 top-0 z-50 border-b border-base-200/80 bg-base-100 transition-colors duration-300 dark:border-base-content/10">
+<header class="app-navbar relative z-50 border-b border-base-200/80 bg-base-100 transition-colors duration-300 dark:border-base-content/10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="navbar min-h-[4.25rem] justify-between items-center p-0 gap-3">
 
-            {{-- Left: Brand on desktop / home; Back button on mobile + PWA sub-pages --}}
+            {{-- Left: Site logo everywhere; Back button only on lesson / playlist detail pages --}}
             <div class="navbar-start w-auto gap-2 lg:w-1/3">
-                {{-- Desktop brand --}}
-                <a
-                    href="{{ $homeUrl }}"
-                    data-brand-icon
-                    data-nav-link
-                    class="hidden lg:flex items-center gap-2.5 group min-w-0 nav-tap"
-                    aria-label="{{ __('LearnEnglish Audio home') }}"
-                >
-                    <span class="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#155EEF] to-[#3b82f6] text-white shadow-md shadow-[#155EEF]/25 transition-transform duration-300 group-hover:scale-105">
-                        <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm5 2.2v8.6L15 12 9 7.7Z"></path>
-                        </svg>
-                    </span>
-                </a>
-
-                {{-- Mobile / PWA: Back button instead of brand icon on sub-pages --}}
-                @unless($isHomePage)
+                @if($showBackButton)
                     <a
                         href="{{ $backUrl }}"
                         data-back-button
                         data-back-fallback="{{ $homeUrl }}"
                         data-nav-link
-                        class="lg:hidden btn btn-ghost btn-circle btn-sm nav-tap text-base-content hover:bg-base-200 hover:text-[#155EEF]"
+                        class="btn btn-ghost btn-circle btn-sm nav-tap text-base-content hover:bg-base-200 hover:text-[#155EEF]"
                         aria-label="{{ __('Back') }}"
                         title="{{ __('Back') }}"
                     >
@@ -55,18 +40,15 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
                         </svg>
                     </a>
-                @endunless
-
-                {{-- Mobile home: brand icon --}}
-                @if($isHomePage)
+                @else
                     <a
                         href="{{ $homeUrl }}"
                         data-brand-icon
                         data-nav-link
-                        class="lg:hidden flex items-center gap-2.5 group nav-tap"
+                        class="flex items-center gap-2.5 group min-w-0 nav-tap"
                         aria-label="{{ __('LearnEnglish Audio home') }}"
                     >
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#155EEF] to-[#3b82f6] text-white shadow-md shadow-[#155EEF]/25">
+                        <span class="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#155EEF] to-[#3b82f6] text-white shadow-md shadow-[#155EEF]/25 transition-transform duration-300 group-hover:scale-105">
                             <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm5 2.2v8.6L15 12 9 7.7Z"></path>
                             </svg>
@@ -87,6 +69,22 @@
 
             {{-- Right: actions --}}
             <div class="navbar-end gap-1.5 sm:gap-2 items-center">
+
+                {{-- Install App CTA: visible ONLY to users who have NOT installed the PWA --}}
+                <a
+                    href="{{ route('install') }}"
+                    data-install-app-cta
+                    data-nav-link
+                    class="btn btn-sm btn-primary rounded-xl px-2.5 sm:px-3.5 gap-1.5 font-bold nav-tap shadow-sm {{ request()->routeIs('install', 'install.root') ? 'ring-2 ring-primary/30' : '' }}"
+                    title="{{ __('Install App') }}"
+                    aria-label="{{ __('Install App') }}"
+                >
+                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span class="sm:hidden text-[11px]">{{ __('Install') }}</span>
+                    <span class="hidden sm:inline text-xs">{{ __('Install App') }}</span>
+                </a>
 
                 {{-- Search icon (always visible) --}}
                 <a href="{{ route('lessons.index') }}" data-nav-link class="btn btn-ghost btn-circle btn-sm nav-tap text-base-content/75 hover:bg-base-200 hover:text-[#155EEF]" title="{{ __('Search') }}" aria-label="{{ __('Search lessons') }}">

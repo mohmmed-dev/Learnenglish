@@ -4,6 +4,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InfoController;
+use App\Http\Controllers\InstallController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\PlaylistController;
@@ -31,6 +32,7 @@ Route::get('sitemaps/playlists.xml', [SitemapController::class, 'playlists'])->n
 Route::get('sitemaps/categories.xml', [SitemapController::class, 'categories'])->name('sitemap.categories');
 
 Route::view('offline', 'offline')->name('offline');
+Route::get('install', [InstallController::class, 'show'])->name('install.root');
 
 Route::get('/', function () {
     return redirect()->to(app()->getLocale());
@@ -69,6 +71,9 @@ Route::prefix('{locale}')
     ->where(['locale' => 'ar|en|es|pt'])
     ->group(function () {
         Route::get('/', HomeController::class)->name('home');
+
+        // Install App (PWA guide)
+        Route::get('install', [InstallController::class, 'show'])->name('install');
 
         // Lessons
         Route::get('lessons', [LessonController::class, 'index'])->name('lessons.index');
