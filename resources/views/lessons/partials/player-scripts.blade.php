@@ -1,10 +1,11 @@
 {{--
     Partial: Lesson Player Styles & JavaScript
     Handles:
-    - Active speaking line highlight styles
-    - Audio & YouTube IFrame API time synchronization
-    - Auto-scroll, speed control, -5s/+5s skip, transcript search
-    - Selection translation popup, TTS speech synthesis, and flashcard saving
+    - Transcript / Test mode switching (single persistent YouTube player)
+    - Active speaking line highlight + synchronized auto-follow scroll
+    - YouTube IFrame API time synchronization (video only, no audio/TTS)
+    - Speed control, -5s/+5s skip, transcript search
+    - Selection translation popup and flashcard saving
 --}}
 @push('styles')
 <style>
@@ -30,49 +31,68 @@
     [data-theme="dark"] .transcript-item.active-speaking .sentence-text {
         color: #60a5fa !important;
     }
-    .transcript-item.active-speaking .timing-pill {
-        background-color: #0066E6 !important;
-        color: #ffffff !important;
-    }
-    .transcript-item.active-speaking .active-equalizer {
-        display: inline-flex !important;
-    }
 </style>
 @endpush
 
 @push('scripts')
 <script>
-    const audioElement = document.getElementById('lesson-audio');
     let ytPlayer = null;
     let currentActiveIndex = -1;
     let autoScrollEnabled = true;
+    let lessonMode = 'transcript';
 
     function parseTimestampToSeconds(ts) {
-        if (!ts) return 0;
-        const parts = ts.trim().split(':');
-        if (parts.length === 3) {
-            return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
-        } else if (parts.length === 2) {
-            return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
-        }
-        return parseFloat(ts) || 0;
+        if (ts === null || ts === undefined || ts === '') return 0;
+        const value = String(ts).trim();
+        if (!value.includes(':')) return parseFloat(value) || 0;
+        const parts = value.split(':').map(parseFloat);
+        let seconds = 0;
+        for (const part of parts) seconds = seconds * 60 + (isNaN(part) ? 0 : part);
+        return seconds;
     }
 
     const transcriptItems = [];
     document.querySelectorAll('.transcript-item').forEach((el, index) => {
-        const startSec = parseTimestampToSeconds(el.getAttribute('data-start'));
-        let endSec = parseTimestampToSeconds(el.getAttribute('data-end'));
-        if (endSec <= startSec) {
-            endSec = startSec + 4.5;
-        }
         transcriptItems.push({
             element: el,
             index: index,
-            start: startSec,
-            end: endSec,
+            start: parseTimestampToSeconds(el.getAttribute('data-start')),
+            end: parseTimestampToSeconds(el.getAttribute('data-end')),
             text: el.getAttribute('data-text') || ''
         });
     });
+
+    // Two modes: synchronized transcript scrolling | interactive test.
+    function switchLessonMode(mode) {
+        const isTest = mode === 'test';
+        lessonMode = isTest ? 'test' : 'transcript';
+
+        const transcriptPanel = document.getElementById('transcript-mode-panel');
+        const testPanel = document.getElementById('test-mode-panel');
+        const playerSlot = document.getElementById('lesson-player-slot');
+        const tabTranscript = document.getElementById('lesson-tab-transcript');
+        const tabTest = document.getElementById('lesson-tab-test');
+
+        if (transcriptPanel) transcriptPanel.classList.toggle('hidden', isTest);
+        if (testPanel) testPanel.classList.toggle('hidden', !isTest);
+        if (playerSlot) {
+            playerSlot.classList.toggle('lg:col-span-12', isTest);
+            playerSlot.classList.toggle('lg:col-span-7', !isTest);
+        }
+
+        [ [tabTranscript, !isTest], [tabTest, isTest] ].forEach(([tab, active]) => {
+            if (!tab) return;
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.classList.toggle('tab-active', active);
+            tab.classList.toggle('bg-base-100', active);
+            tab.classList.toggle('text-primary', active);
+            tab.classList.toggle('shadow-xs', active);
+        });
+
+        if (!isTest && currentActiveIndex >= 0 && autoScrollEnabled) {
+            scrollTranscriptToElement(transcriptItems[currentActiveIndex]?.element);
+        }
+    }
 
     // Auto-follow toggles (desktop + mobile). Keep both in sync.
     const autoScrollCheckboxes = [
@@ -86,6 +106,13 @@
         });
     });
 
+    function scrollTranscriptToElement(el) {
+        const container = document.getElementById('transcript-scroll-area');
+        if (!container || !el) return;
+        const targetTop = el.offsetTop - (container.clientHeight / 2) + (el.clientHeight / 2);
+        container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    }
+
     function onTimeUpdate(currentTime) {
         if (transcriptItems.length === 0) return;
 
@@ -97,7 +124,6 @@
                 break;
             }
         }
-
         if (matchedIndex === -1) {
             for (let i = transcriptItems.length - 1; i >= 0; i--) {
                 if (currentTime >= transcriptItems[i].start) {
@@ -112,6 +138,7 @@
         }
     }
 
+    // Highlights and scrolls to the currently spoken line inside #transcript-scroll-area only.
     function setActiveLine(index) {
         if (index < 0 || index >= transcriptItems.length) return;
 
@@ -129,21 +156,22 @@
             statusEl.textContent = currentItem.element.querySelector('.sentence-text')?.textContent.trim() || '';
         }
         if (timeEl) {
-            const mins = Math.floor(currentItem.start / 60);
-            const secs = Math.floor(currentItem.start % 60);
-            timeEl.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            timeEl.textContent = formatSeconds(currentItem.start);
         }
 
-        // Scroll only the transcript container (not the whole page) for better UX.
-        if (autoScrollEnabled) {
-            const container = document.getElementById('transcript-scroll-area');
-            if (container) {
-                const targetTop = currentItem.element.offsetTop - (container.clientHeight / 2) + (currentItem.element.clientHeight / 2);
-                container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-            } else {
-                currentItem.element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
+        // Scroll only while the transcript mode is visible and auto-follow is enabled.
+        const transcriptPanel = document.getElementById('transcript-mode-panel');
+        const transcriptVisible = transcriptPanel && !transcriptPanel.classList.contains('hidden');
+        if (autoScrollEnabled && transcriptVisible) {
+            scrollTranscriptToElement(currentItem.element);
         }
+    }
+
+    function formatSeconds(seconds) {
+        const total = Math.max(0, Math.floor(Number(seconds) || 0));
+        const mins = Math.floor(total / 60);
+        const secs = total % 60;
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
     }
 
     function jumpToLine(index, timestamp) {
@@ -151,50 +179,20 @@
         if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
             return;
         }
-
-        const seconds = parseTimestampToSeconds(timestamp);
-
-        if (audioElement) {
-            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-                ytPlayer.pauseVideo();
-            }
-            audioElement.currentTime = seconds;
-            audioElement.play().catch(() => {});
-            updatePlayBtnState(true);
-        } else if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
-            ytPlayer.seekTo(seconds, true);
-            ytPlayer.playVideo();
-        }
-
+        playLessonAt(parseTimestampToSeconds(timestamp));
         setActiveLine(index);
     }
 
-    if (audioElement) {
-        audioElement.addEventListener('play', () => {
-            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-                ytPlayer.pauseVideo();
-            }
-            updatePlayBtnState(true);
-        });
-        audioElement.addEventListener('timeupdate', () => onTimeUpdate(audioElement.currentTime));
-        audioElement.addEventListener('pause', () => updatePlayBtnState(false));
+    function playLessonAt(seconds) {
+        if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+            ytPlayer.seekTo(Math.max(0, Number(seconds) || 0), true);
+            ytPlayer.playVideo();
+        }
     }
 
     function togglePlayPause() {
-        if (audioElement) {
-            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-                ytPlayer.pauseVideo();
-            }
-            if (audioElement.paused) {
-                audioElement.play();
-                updatePlayBtnState(true);
-            } else {
-                audioElement.pause();
-                updatePlayBtnState(false);
-            }
-        } else if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
-            const state = ytPlayer.getPlayerState();
-            if (state === 1) {
+        if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+            if (ytPlayer.getPlayerState() === 1) {
                 ytPlayer.pauseVideo();
             } else {
                 ytPlayer.playVideo();
@@ -220,17 +218,13 @@
         }
     }
 
-    function skipAudio(seconds) {
-        if (audioElement) {
-            audioElement.currentTime = Math.max(0, audioElement.currentTime + seconds);
-        } else if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
-            const cur = ytPlayer.getCurrentTime();
-            ytPlayer.seekTo(Math.max(0, cur + seconds), true);
+    function skipVideo(seconds) {
+        if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+            ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() + seconds), true);
         }
     }
 
     function setPlaybackSpeed(speed, btn) {
-        if (audioElement) audioElement.playbackRate = speed;
         if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') ytPlayer.setPlaybackRate(speed);
 
         document.querySelectorAll('.speed-btn').forEach(b => {
@@ -255,7 +249,6 @@
     let ytInterval = null;
     function onPlayerStateChange(event) {
         if (event.data === YT.PlayerState.PLAYING) {
-            if (audioElement && !audioElement.paused) audioElement.pause();
             updatePlayBtnState(true);
             if (ytInterval) clearInterval(ytInterval);
             ytInterval = setInterval(() => {
@@ -274,16 +267,6 @@
         tag.src = "https://www.youtube.com/iframe_api";
         const firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-    }
-
-    function speakSentence(text) {
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'en-US';
-            utterance.rate = 0.85;
-            window.speechSynthesis.speak(utterance);
-        }
     }
 
     function copyPhrase(btn, text) {
@@ -417,15 +400,6 @@
             }, 50);
         }
     });
-
-    function speakSelectedText() {
-        if (!selectedText || !('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(selectedText);
-        utter.lang  = /[\u0600-\u06FF]/.test(selectedText) ? 'ar-SA' : 'en-US';
-        utter.rate  = 0.85;
-        window.speechSynthesis.speak(utter);
-    }
 
     async function saveToFlashcard() {
         if (!selectedText || !IS_AUTH) return;

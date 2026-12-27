@@ -1,8 +1,8 @@
 {{--
     Partial: Media Player (top of lesson page)
-    - Video/cover first (requested: lesson on top)
-    - Compact audio controls + speed + prev/next quick actions
-    IDs are used by player-scripts.js logic.
+    - YouTube video player only (no audio element / no TTS).
+    - Compact video controls + speed + -5s/+5s quick actions.
+    - IDs are used by player-scripts.js logic.
 --}}
 <div class="space-y-0 lg:space-y-3">
     {{-- Video / Cover: full-bleed on mobile, rounded card on desktop --}}
@@ -29,13 +29,13 @@
                     <svg class="mx-auto h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/>
                     </svg>
-                    <h3 class="text-lg sm:text-xl font-bold">{{ __('Audio lesson') }}</h3>
+                    <h3 class="text-lg sm:text-xl font-bold">{{ __('Video lesson') }}</h3>
                 </div>
             </div>
         @endif
     </div>
 
-    {{-- Compact audio/control bar: full width on mobile, card on desktop --}}
+    {{-- Compact video control bar: full width on mobile, card on desktop --}}
     <div class="border-t border-base-200 bg-base-100 p-3 sm:p-4 space-y-3 lg:rounded-3xl lg:border lg:border-base-300 lg:shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2 min-w-0">
@@ -51,8 +51,8 @@
                     <span id="play-text">{{ __('Play') }}</span>
                 </button>
 
-                <button type="button" onclick="skipAudio(-5)" class="btn btn-sm btn-ghost rounded-xl text-xs font-bold" title="{{ __('Rewind 5 seconds') }}">-5s</button>
-                <button type="button" onclick="skipAudio(5)" class="btn btn-sm btn-ghost rounded-xl text-xs font-bold" title="{{ __('Forward 5 seconds') }}">+5s</button>
+                <button type="button" onclick="skipVideo(-5)" class="btn btn-sm btn-ghost rounded-xl text-xs font-bold" title="{{ __('Rewind 5 seconds') }}">-5s</button>
+                <button type="button" onclick="skipVideo(5)" class="btn btn-sm btn-ghost rounded-xl text-xs font-bold" title="{{ __('Forward 5 seconds') }}">+5s</button>
             </div>
 
             <div class="flex items-center gap-2">
@@ -71,18 +71,11 @@
             </div>
         </div>
 
-        @if($lesson->audio_url)
-            <audio id="lesson-audio" class="w-full h-10 rounded-xl" controls preload="metadata">
-                <source src="{{ $lesson->getAudioFileUrlAttribute() }}" type="audio/mpeg">
-                {{ __('Your browser does not support the audio element.') }}
-            </audio>
-        @endif
-
         {{-- Active line preview --}}
         <div id="active-line-preview" class="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5 flex items-center justify-between gap-3 text-xs font-medium text-primary">
             <div class="flex items-center gap-2 min-w-0">
                 <span class="flex h-2 w-2 rounded-full bg-primary animate-pulse shrink-0"></span>
-                <span id="active-line-status" class="truncate">{{ __('Play audio or tap a line to start') }}</span>
+                <span id="active-line-status" class="truncate">{{ __('Play the video or tap a line to start') }}</span>
             </div>
             <span id="active-line-time" class="font-mono-ui text-[11px] shrink-0 tabular-nums">--:--</span>
         </div>

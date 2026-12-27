@@ -19,17 +19,54 @@
         --}}
         <div class="mx-auto max-w-[1600px] lg:px-6 lg:px-8">
 
-            {{-- Top learning area: player + transcript --}}
-            <section aria-label="{{ __('Lesson player') }}" class="pt-0 lg:pt-6">
+            {{-- Two modes: synchronized transcript scrolling | interactive test --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-200 bg-base-100 px-4 sm:px-6 lg:px-0 pt-3 sm:pt-5 pb-3">
+                <div role="tablist" aria-label="{{ __('Learning mode') }}" class="tabs tabs-boxed bg-base-200/70 p-1 rounded-2xl gap-1">
+                    <button
+                        type="button"
+                        role="tab"
+                        id="lesson-tab-transcript"
+                        aria-selected="true"
+                        onclick="switchLessonMode('transcript')"
+                        class="tab rounded-xl font-bold gap-1.5 tab-active bg-base-100 text-primary shadow-xs nav-tap"
+                    >
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h8.25" />
+                        </svg>
+                        <span>{{ __('Transcript') }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="lesson-tab-test"
+                        aria-selected="false"
+                        onclick="switchLessonMode('test')"
+                        class="tab rounded-xl font-bold gap-1.5 nav-tap"
+                    >
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
+                        </svg>
+                        <span>{{ __('Test') }}</span>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Single persistent YouTube player; only the panel below/beside it switches --}}
+            <section aria-label="{{ __('Lesson player') }}" class="pt-0 lg:pt-4">
                 <div class="grid grid-cols-1 gap-0 lg:grid-cols-12 lg:gap-6 lg:items-start">
-                    <div class="lg:col-span-7">
+                    <div id="lesson-player-slot" class="lg:col-span-7">
                         @include('lessons.partials.media-player')
                     </div>
-                    <div class="lg:col-span-5">
+                    <div id="transcript-mode-panel" class="lg:col-span-5">
                         @include('lessons.partials.transcript-panel')
                     </div>
                 </div>
             </section>
+
+            {{-- Interactive test (mode: test) --}}
+            <div id="test-mode-panel" class="hidden">
+                @include('lessons.partials.quiz-panel')
+            </div>
 
             {{--
                 Lesson details, prev/next and related lessons start below the learning area.
@@ -99,4 +136,5 @@
     </div>
 
     @include('lessons.partials.player-scripts')
+    @include('lessons.partials.quiz-scripts')
 @endsection

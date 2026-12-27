@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Helpers\Seo;
 use App\Models\Category;
+use App\Services\TranscriptQuizGenerator;
 use App\Models\Lesson;
 use App\Models\Playlist;
 use App\Models\Tag;
@@ -189,6 +190,22 @@ class LessonController extends Controller
 
         // Transcript lines: prefer transcripts table (compressed JSON), fallback to legacy body.
         $transcriptLines = $lesson->transcriptLines();
+        // Exact numeric timings + decoded clean text for transcript rendering and quiz generation.
+        $transcriptSegments = TranscriptQuizGenerator::normalizeTranscript($transcriptLines);
+
+        // Initial strict JSON quiz embedded in the page (random mode, 5 questions).
+        $initialQuiz = TranscriptQuizGenerator::generate([
+            'mode' => 'random',
+            'target_items' => 5,
+            'transcript' => $transcriptSegments,
+            'allowed_types' => ['mcq', 'scramble', 'cloze'],
+            'learner_level' => 'beginner',
+        ]);
+        $initialQuizJson = json_encode(
+            $initialQuiz,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_HEX_TAG | JSON_HEX_AMP
+        ) ?: '{}';
+        $quizUrl = route('lessons.quiz', $lesson->slug);
 
         // SEO metadata (localized with English fallback)
         $seoTitle = $lesson->localized_title . ' | LearnEnglish Audio';
@@ -230,10 +247,50 @@ class LessonController extends Controller
             'lesson',
             'youtubeId',
             'transcriptLines',
+            'transcriptSegments',
+            'initialQuizJson',
+            'quizUrl',
             'relatedLessons',
             'previousLesson',
             'nextLesson',
             'seoData'
         ));
+    }
+
+    /**
+     * Strict JSON-only quiz endpoint driven solely by this lesson's transcript.
+     */
+    public function quiz(Request $request, ?string $locale = null, ?string $slug = null)
+    {
+        $slug = $request->route('slug') ?? $slug ?? $locale;
+
+        $lesson = Lesson::where('slug', $slug)
+            ->where('is_public', true)
+            ->with('transcript:id,lesson_id,lang,content')
+            ->firstOrFail();
+
+        $segments = TranscriptQuizGenerator::normalizeTranscript($lesson->transcriptLines());
+
+        $mode = $request->get('mode') === 'select' ? 'select' : 'random';
+        $allowedTypes = $request->get('allowed_types', ['mcq', 'scramble', 'cloze']);
+        if (! is_array($allowedTypes)) {
+            $allowedTypes = array_filter(array_map('trim', explode(',', (string) $allowedTypes)));
+        }
+        $learnerLevel = $request->get('learner_level') === 'intermediate' ? 'intermediate' : 'beginner';
+
+        $quiz = TranscriptQuizGenerator::generate([
+            'mode' => $mode,
+            'target_items' => $request->get('target_items', $mode === 'select' ? [] : 5),
+            'transcript' => $segments,
+            'allowed_types' => $allowedTypes,
+            'learner_level' => $learnerLevel,
+        ]);
+
+        return response()->json(
+            $quiz,
+            200,
+            ['Content-Type' => 'application/json; charset=UTF-8'],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION
+        );
     }
 }

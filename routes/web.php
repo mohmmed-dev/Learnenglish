@@ -79,6 +79,8 @@ Route::prefix('{locale}')
         Route::get('lessons', [LessonController::class, 'index'])->name('lessons.index');
         Route::get('lesson/{slug}', [LessonController::class, 'show'])->name('lessons.show');
         Route::get('lesson-alias/{slug}', [LessonController::class, 'show'])->name('lesson.show');
+        Route::get('lesson/{slug}/quiz', [LessonController::class, 'quiz'])->name('lessons.quiz');
+        Route::get('lesson-alias/{slug}/quiz', [LessonController::class, 'quiz'])->name('lesson.quiz');
 
         // Playlists
         Route::get('playlists', [PlaylistController::class, 'index'])->name('playlists.index');
