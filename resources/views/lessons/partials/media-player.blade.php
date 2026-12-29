@@ -55,35 +55,120 @@
                 <button type="button" onclick="skipVideo(5)" class="btn btn-sm btn-ghost rounded-xl text-xs font-bold" title="{{ __('Forward 5 seconds') }}">+5s</button>
             </div>
 
-            <div class="flex items-center gap-2">
-                {{-- Speed controls --}}
-                <div class="flex items-center gap-1 bg-base-200 p-1 rounded-xl shrink-0">
-                    <button type="button" onclick="setPlaybackSpeed(0.75, this)" class="speed-btn px-2 py-0.5 text-[11px] font-bold rounded-lg text-base-content/70">0.75x</button>
-                    <button type="button" onclick="setPlaybackSpeed(1.0, this)" class="speed-btn px-2 py-0.5 text-[11px] font-bold rounded-lg bg-base-100 text-primary shadow-xs">1x</button>
-                    <button type="button" onclick="setPlaybackSpeed(1.25, this)" class="speed-btn px-2 py-0.5 text-[11px] font-bold rounded-lg text-base-content/70">1.25x</button>
+            {{-- Three-dots menu containing playback speed, auto-follow & transcript options --}}
+            <div class="dropdown dropdown-end shrink-0">
+                <button
+                    type="button"
+                    tabindex="0"
+                    class="btn btn-sm btn-ghost btn-square rounded-xl bg-base-200/80 hover:bg-base-200"
+                    aria-label="{{ __('More options') }}"
+                    title="{{ __('More options') }}"
+                >
+                    <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="5" r="1.8" />
+                        <circle cx="12" cy="12" r="1.8" />
+                        <circle cx="12" cy="19" r="1.8" />
+                    </svg>
+                </button>
+                <div tabindex="0" class="dropdown-content z-[70] mt-2 w-64 rounded-2xl border border-base-200 bg-base-100 p-3 shadow-xl space-y-3">
+                    {{-- Playback speed inside the menu --}}
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between px-1">
+                            <span class="text-xs font-bold text-base-content/75">{{ __('Playback speed') }}</span>
+                            <span id="speed-current-label" class="text-xs font-bold text-primary">1x</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-base-200/80 p-1">
+                            <button type="button" onclick="setPlaybackSpeed(0.75, this)" class="speed-btn rounded-lg py-1.5 text-xs font-bold text-base-content/70">0.75x</button>
+                            <button type="button" onclick="setPlaybackSpeed(1.0, this)" class="speed-btn rounded-lg py-1.5 text-xs font-bold bg-base-100 text-primary shadow-xs">1x</button>
+                            <button type="button" onclick="setPlaybackSpeed(1.25, this)" class="speed-btn rounded-lg py-1.5 text-xs font-bold text-base-content/70">1.25x</button>
+                        </div>
+                    </div>
+
+                    {{-- Auto-follow toggle inside the menu --}}
+                    <label
+                        class="flex items-center justify-between gap-3 cursor-pointer select-none rounded-xl bg-base-200/50 px-3 py-2.5 hover:bg-base-200/80"
+                        title="{{ __('Auto-follow speech') }}"
+                    >
+                        <span class="text-xs font-bold text-base-content/85">{{ __('Auto-follow') }}</span>
+                        <input type="checkbox" id="autoscroll-toggle" checked class="toggle toggle-sm toggle-primary" />
+                    </label>
+
+                    <div class="border-t border-base-200"></div>
+
+                    <div class="space-y-0.5">
+                        <button
+                            type="button"
+                            onclick="jumpToCurrentTranscriptLine()"
+                            class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-base-content hover:bg-base-200/80 text-start"
+                        >
+                            <svg class="h-4 w-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                            </svg>
+                            <span>{{ __('Go to current line') }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="scrollTranscriptToTop()"
+                            class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-base-content hover:bg-base-200/80 text-start"
+                        >
+                            <svg class="h-4 w-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18" />
+                            </svg>
+                            <span>{{ __('Back to top') }}</span>
+                        </button>
+                    </div>
+
+                    <div class="border-t border-base-200"></div>
+
+                    <div class="px-1 pt-0.5 pb-1 space-y-2">
+                        <p class="text-xs font-bold text-base-content/75">{{ __('Text size') }}</p>
+                        <div class="grid grid-cols-3 gap-1.5" id="transcript-font-size-group">
+                            <button
+                                type="button"
+                                onclick="setTranscriptFontSize('small', this)"
+                                data-size="small"
+                                class="transcript-size-btn rounded-lg bg-base-200/70 py-1.5 text-xs font-bold text-base-content/70 hover:bg-base-200"
+                            >{{ __('Small') }}</button>
+                            <button
+                                type="button"
+                                onclick="setTranscriptFontSize('medium', this)"
+                                data-size="medium"
+                                class="transcript-size-btn rounded-lg bg-primary/10 py-1.5 text-xs font-bold text-primary"
+                            >{{ __('Medium') }}</button>
+                            <button
+                                type="button"
+                                onclick="setTranscriptFontSize('large', this)"
+                                data-size="large"
+                                class="transcript-size-btn rounded-lg bg-base-200/70 py-1.5 text-xs font-bold text-base-content/70 hover:bg-base-200"
+                            >{{ __('Large') }}</button>
+                        </div>
+                    </div>
                 </div>
-
-                {{-- Auto-follow toggle (kept near player/transcript) --}}
-                <label class="hidden sm:flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-base-content/70 bg-base-200/80 px-3 py-2 rounded-xl">
-                    <input type="checkbox" id="autoscroll-toggle" checked class="checkbox checkbox-xs checkbox-primary" />
-                    <span>{{ __('Auto-follow') }}</span>
-                </label>
             </div>
         </div>
+    </div>
 
-        {{-- Active line preview --}}
-        <div id="active-line-preview" class="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5 flex items-center justify-between gap-3 text-xs font-medium text-primary">
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="flex h-2 w-2 rounded-full bg-primary animate-pulse shrink-0"></span>
-                <span id="active-line-status" class="truncate">{{ __('Play the video or tap a line to start') }}</span>
+    {{-- Resume learning banner (filled from localStorage progress) --}}
+    <div id="resume-progress-banner" class="hidden mt-3 lg:mt-0 mx-3 sm:mx-4 lg:mx-0 rounded-2xl border border-primary/25 bg-primary/5 p-3 sm:px-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs font-bold text-primary">{{ __('Continue where you left off') }}</p>
+                <p class="text-xs text-base-content/70 mt-0.5">
+                    <span>{{ __('Saved position') }}: </span><span id="resume-time-text" class="font-bold tabular-nums">00:00</span>
+                    <span id="resume-detail-text" class="text-base-content/55"></span>
+                </p>
             </div>
-            <span id="active-line-time" class="font-mono-ui text-[11px] shrink-0 tabular-nums">--:--</span>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="resumeSavedLessonPosition()" class="btn btn-xs sm:btn-sm btn-primary rounded-xl font-bold">
+                    {{ __('Resume lesson') }}
+                </button>
+                <button type="button" onclick="dismissResumeBanner()" class="btn btn-xs btn-ghost btn-square rounded-xl" aria-label="{{ __('Dismiss') }}" title="{{ __('Dismiss') }}">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
         </div>
-
-        {{-- Mobile auto-follow toggle --}}
-        <label class="sm:hidden flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-base-content/70">
-            <input type="checkbox" id="autoscroll-toggle-mobile" checked class="checkbox checkbox-xs checkbox-primary" />
-            <span>{{ __('Auto-follow transcript') }}</span>
-        </label>
     </div>
 </div>

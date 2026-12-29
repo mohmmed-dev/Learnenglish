@@ -176,7 +176,10 @@ class TranscriptQuizGenerator
         return $segments;
     }
 
-    /** Decode HTML entities and normalize whitespace/quotes for clean display. */
+    /**
+     * Decode HTML entities, strip YouTube non-speech sound cues (e.g. [Music], (laughs), ♪, >>),
+     * and normalize whitespace. Returns '' when nothing spoken remains (caller drops the line).
+     */
     public static function cleanText(string $text): string
     {
         $text = strip_tags($text);
@@ -186,9 +189,26 @@ class TranscriptQuizGenerator
             ["'", "'", '"', '"', '-', '-', ' '],
             $text
         );
-        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
 
-        return trim($text);
+        // Non-speech sound descriptions in brackets/parentheses added by YouTube / SDH captions:
+        // [Music], [Applause], [موسيقى], (laughs), (upbeat music)... (pure numeric tags like [1] kept).
+        $text = preg_replace('/\[(?!\d+\])[^\[\]]*\]/u', ' ', $text) ?? $text;
+        $text = preg_replace('/\((?!\d+\))[^()]*\)/u', ' ', $text) ?? $text;
+
+        // Speaker-change chevrons (>>) and musical notes (♪ ♫ ♩ ♬ ...).
+        $text = preg_replace('/>{2,}/u', ' ', $text) ?? $text;
+        $text = preg_replace('/[\x{2669}-\x{266F}\x{1D100}-\x{1D1FF}]/u', ' ', $text) ?? $text;
+
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/\s+([.,!?;:])/u', '$1', $text) ?? $text;
+        $text = trim($text);
+
+        // A caption row with no spoken words/numbers left (e.g. was only "[Music]") has no learning value.
+        if ($text === '' || ! preg_match('/[\p{L}\p{N}]/u', $text)) {
+            return '';
+        }
+
+        return $text;
     }
 
     /** Normalize punctuation/case ONLY when comparing answers. */
@@ -237,10 +257,8 @@ class TranscriptQuizGenerator
         }
 
         $byId = [];
-        foreach ($transcript as $index => $segment) {
+        foreach ($transcript as $segment) {
             $byId[(string) $segment['id']] = $segment;
-            $byId[(string) $index] = $segment;
-            $byId[(string) ($index + 1)] = $segment;
         }
 
         $selected = [];
@@ -250,12 +268,13 @@ class TranscriptQuizGenerator
             if ($key === '' || ! isset($byId[$key])) {
                 continue;
             }
-            $fingerprint = (string) $byId[$key]['id'];
+            $segment = $byId[$key];
+            $fingerprint = (string) $segment['id'];
             if (isset($seen[$fingerprint])) {
                 continue;
             }
             $seen[$fingerprint] = true;
-            $selected[] = $byId[$key];
+            $selected[] = $segment;
         }
 
         return $selected;

@@ -165,7 +165,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
-<body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased selection:bg-[#155EEF] selection:text-white transition-colors duration-300 has-mobile-nav" style="font-family:'PT Sans',ui-sans-serif,system-ui,-apple-system,sans-serif;">
+@php($isLessonShowPage = request()->routeIs('lessons.show', 'lesson.show'))
+<body class="min-h-screen flex flex-col bg-base-100 text-base-content antialiased selection:bg-[#155EEF] selection:text-white transition-colors duration-300 {{ $isLessonShowPage ? '' : 'has-mobile-nav' }}" style="font-family:'PT Sans',ui-sans-serif,system-ui,-apple-system,sans-serif;">
     {{-- Global loading indicator (controlled by resources/js/app.js) --}}
     {{-- <div id="app-loading-bar" aria-hidden="true"></div> --}}
 
@@ -174,7 +175,7 @@
     <div id="network-status" class="hidden fixed inset-x-0 z-[9998] px-4 pt-2 top-[var(--navbar-offset)]" style="top: var(--navbar-offset, calc(4.25rem + env(safe-area-inset-top, 0px)));">
         <div id="network-status-inner" class="mx-auto max-w-md rounded-2xl px-4 py-3 text-sm font-semibold shadow-lg backdrop-blur text-center"></div>
     </div>
-    <div class="min-h-screen bg-base-100 pb-20 md:pb-0">
+    <div class="min-h-screen bg-base-100 {{ $isLessonShowPage ? 'pb-24' : 'pb-20 md:pb-0' }}">
         @include('layout.navber')
 
         <main id="main" class="flex-grow">
@@ -190,8 +191,10 @@
 
 
 
-    {{-- Mobile bottom navigation (small screens only) --}}
-    @include('layout.mobile-nav')
+    {{-- Mobile bottom navigation (small screens only; omitted on lesson show — top navbar is enough) --}}
+    @unless($isLessonShowPage)
+        @include('layout.mobile-nav')
+    @endunless
 
     {{--
         App config for resources/js/app.js

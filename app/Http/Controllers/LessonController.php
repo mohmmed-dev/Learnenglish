@@ -193,10 +193,10 @@ class LessonController extends Controller
         // Exact numeric timings + decoded clean text for transcript rendering and quiz generation.
         $transcriptSegments = TranscriptQuizGenerator::normalizeTranscript($transcriptLines);
 
-        // Initial strict JSON quiz embedded in the page (random mode, 5 questions).
+        // Initial strict JSON quiz embedded in the page (random mode pool of up to 10 questions).
         $initialQuiz = TranscriptQuizGenerator::generate([
             'mode' => 'random',
-            'target_items' => 5,
+            'target_items' => 10,
             'transcript' => $transcriptSegments,
             'allowed_types' => ['mcq', 'scramble', 'cloze'],
             'learner_level' => 'beginner',
